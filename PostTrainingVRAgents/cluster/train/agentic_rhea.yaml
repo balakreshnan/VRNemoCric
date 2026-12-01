@@ -1,0 +1,160 @@
+# NeMo RL recipe: GRPO with LoRA on Nemotron 3.5 Lightning 30B for a multi-step tool-use task (cricket scorebook
+# agent, NeMo Gym environment gym/cricket_agent). Copied to <NeMo RL>/examples/nemo_gym/ by train.sbatch, so
+# "defaults" resolves inside the repo. Values marked ${oc.env:...} come from train.sbatch.
+#
+# Based on the recipe that worked on Rhea for single-turn cricket questions (2026-11-24). Changes for the agent task:
+#   - the policy server parses tool calls (qwen3_coder format, as in NeMo RL's Nemotron 3.5 Lightning recipe)
+#   - an episode is several model turns with tool results in between, so the sequence budget is larger
+#   - reward comes from the cricket_agent environment (final answer correct, small costs for tokens and extra calls)
+# NeMo RL requires vLLM as the rollout engine when rewards come from NeMo Gym; SGLang serves evaluation and inference.
+defaults: ../configs/grpo_math_1B.yaml
+
+grpo:
+  num_prompts_per_step: ${oc.decode:${oc.env:NRL_PROMPTS,16}}
+  num_generations_per_prompt: 8
+  max_num_steps: ${oc.decode:${oc.env:NRL_STEPS,3}}
+  max_num_epochs: 1
+  seed: ${oc.decode:${oc.env:NRL_SEED,42}}
+  normalize_rewards: true
+  use_leave_one_out_baseline: true
+  overlong_filtering: false
+  val_period: 1000000
+  val_at_start: false
+  val_at_end: false
+  max_val_samples: null     # NeMo Gym runs use the validation file as it is
+  val_batch_size: 64
+  val_num_generations_per_prompt: 1
+
+loss_fn:
+  reference_policy_kl_penalty: 0.0
+  ratio_clip_min: 0.2
+  ratio_clip_max: 0.2
+  use_on_policy_kl_approximation: true
+  use_importance_sampling_correction: true
+
+checkpointing:
+  enabled: true
+  checkpoint_dir: ${oc.env:NRL_RUN_DIR}/checkpoints
+  metric_name: null
+  keep_top_k: 3
+  save_period: ${oc.decode:${oc.env:NRL_SAVE_PERIOD,5}}
+
+policy:
+  model_name: ${oc.env:MODEL_DIR}
+  train_global_batch_size: ${mul:${grpo.num_prompts_per_step}, ${grpo.num_generations_per_prompt}}
+  train_micro_batch_size: 1
+  logprob_batch_size: 1
+  max_total_sequence_length: ${oc.decode:${oc.env:NRL_SEQ_LEN,8192}}   # whole episode: prompt with tool definitions, all turns, tool results
+  make_sequence_length_divisible_by: 64
+  max_grad_norm: 1.0
+  automodel_cfg:
+    enabled: true
+    activation_checkpointing: true
+    # Automodel's own NemotronH implementation, as in NeMo RL's Nemotron 3.5 Lightning recipe. force_hf fails at start-up.
+    expert_parallel_size: 4
+    moe_parallelizer:
+      ignore_router_for_ac: true
+    automodel_kwargs:
+      backend:
+        _target_: nemo_automodel.components.models.common.utils.BackendConfig
+        attn: te
+        linear: te
+        rms_norm: torch_fp32
+        experts: gmm
+        dispatcher: hybridep
+        rope_fusion: false
+        enable_hf_state_dict_adapter: true
+    lora_cfg:
+      enabled: true
+      dim: 32
+      alpha: 64
+      match_all_linear: false
+      target_modules: ["*q_proj", "*k_proj", "*v_proj", "*o_proj", "*in_proj", "*shared_experts.up_proj", "*shared_experts.down_proj"]
+      exclude_modules: []
+      use_triton: false
+  sequence_packing:
+    enabled: false
+  dynamic_batching:
+    enabled: true
+  optimizer:
+    name: "torch.optim.AdamW"
+    kwargs:
+      lr: 1.0e-4
+      weight_decay: 0.0
+      betas: [0.9, 0.999]
+      eps: 1e-8
+  scheduler:
+    - name: "torch.optim.lr_scheduler.LinearLR"
+      kwargs:
+        start_factor: 0.1
+        end_factor: 1.0
+        total_iters: 10
+    - name: "torch.optim.lr_scheduler.ConstantLR"
+      kwargs:
+        factor: 1.0
+        total_iters: 10000000000
+    - milestones: [10]
+  generation:
+    backend: "vllm"
+    max_new_tokens: 4096
+    temperature: 1.0
+    top_p: 0.95
+    lora_refit_mode: merged       # adapter merged into full weights before each push; "native" is refused with the HTTP server
+    vllm_cfg:
+      async_engine: true
+      expose_http_server: true    # NeMo Gym talks to the policy through this server
+      tensor_parallel_size: 1
+      gpu_memory_utilization: 0.35
+      max_model_len: ${policy.max_total_sequence_length}
+      enforce_eager: true
+      reasoning_parser_plugin: ${oc.env:NRL_REPO}/nemo_rl/models/generation/vllm/reasoning_parsers/nano_v3_reasoning_parser.py
+      http_server_serving_chat_kwargs:
+        enable_auto_tools: true
+        tool_parser: qwen3_coder
+        reasoning_parser: nano_v3
+    vllm_kwargs:
+      mamba_ssm_cache_dtype: "float32"
+    colocated:
+      enabled: true
+
+data:
+  max_input_seq_length: null
+  shuffle: true
+  num_workers: 1
+  train:
+    dataset_name: NemoGymDataset
+    data_path: ${oc.env:AG_DATA}/gym/train.jsonl
+    split_validation_size: 0
+  validation:
+    dataset_name: NemoGymDataset
+    data_path: ${oc.env:AG_DATA}/gym/validation.jsonl
+  default:
+    dataset_name: NemoGymDataset
+    env_name: "nemo_gym"
+    prompt_file: null
+    system_prompt_file: null
+    processor: "nemo_gym_data_processor"
+
+env:
+  should_use_nemo_gym: true
+  should_log_nemo_gym_responses: true
+  should_mask_flagged_samples: true
+  nemo_gym:
+    port_range_low: 5000
+    port_range_high: 5999
+    config_paths:
+      - responses_api_models/vllm_model/configs/vllm_model_for_training.yaml   # required for training
+      - resources_servers/cricket_agent/configs/${oc.env:NRL_GYM_CFG,cricket_agent.yaml}
+
+logger:
+  log_dir: ${oc.env:NRL_RUN_DIR}/logs
+  wandb_enabled: ${oc.decode:${oc.env:NRL_WANDB,true}}
+  tensorboard_enabled: false
+  monitor_gpus: true
+  wandb:
+    project: ${oc.env:WANDB_PROJECT,nemotron35-cricket-agentic-rhea}
+    name: ${oc.env:RUN_NAME}
+
+cluster:
+  gpus_per_node: 4
+  num_nodes: ${oc.decode:${oc.env:NRL_NODES,1}}

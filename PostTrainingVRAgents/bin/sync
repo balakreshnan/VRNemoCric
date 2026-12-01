@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Copy cluster/ to Rhea, or pull results back, through the bin/rhea-bridge session (single MFA ssh session).
+#   bin/sync              -> cluster/ contents to /home/bbalakreshna/agentic-vr (jobs run from there)
+#   bin/sync pull <path>  -> <path> (relative to the Lustre project dir) into pulled/<path>
+# Rule: only code lives in the home folder; weights, datasets, environments, checkpoints and logs live on Lustre.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+EX="$ROOT/bin/rx"
+[[ -f site.conf ]] && source site.conf
+CODE=${REMOTE_HOME:-/home/bbalakreshna}/agentic-vr
+LUSTRE=${LUSTRE:-/lustre/fsw/general_sa/bbalakreshna}
+CHUNK=60000   # stay well under the 128 KiB single-argument limit
+
+if [[ "${1:-}" == "pull" ]]; then
+  mkdir -p pulled
+  "$EX" -t 1800 "cd $LUSTRE/agentic-rhea && tar -czf - --exclude=wandb '$2' | base64 -w0; echo" | base64 -d | tar -xzf - -C pulled
+  echo "Pulled $2 -> pulled/$2"
+  exit 0
+fi
+
+cd cluster
+crlf=$(find . -type f ! -name '*.pyc' -exec sh -c 'tr -d "\r" < "$1" | cmp -s - "$1" || echo "$1"' _ {} \;)
+if [[ -n $crlf ]]; then
+  echo "CRLF line endings would break bash on the cluster; fix with: sed -i 's/\r\$//' <file>" >&2
+  echo "$crlf" >&2
+  exit 1
+fi
+tmp="/tmp/agsync-$$.b64"
+data=$(tar -czf - --exclude=__pycache__ --exclude='*.pyc' . | base64 -w0)
+echo "sending $(( ${#data} / 1024 )) KiB (base64)"
+"$EX" "rm -f $tmp"
+for (( i = 0; i < ${#data}; i += CHUNK )); do
+  "$EX" "printf %s '${data:i:CHUNK}' >> $tmp"
+done
+"$EX" "mkdir -p $CODE && base64 -d $tmp | tar -xzf - -C $CODE && rm -f $tmp && find $CODE -type f \( -name '*.sh' -o -name '*.sbatch' \) -exec chmod +x {} + && echo synced to $CODE"

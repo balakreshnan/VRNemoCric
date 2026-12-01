@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic RL run report</title>
+<style>
+:root{color-scheme:light;--bg:#f5f4f1;--surface:#fcfcfb;--line:#dddbd4;--grid:#e9e7e1;--t1:#0b0b0b;--t2:#52514e;--t3:#7b7a74;
+--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--s5:#e87ba4;--good:#0ca30c;--crit:#d03b3b;--warn:#b77700;
+--q0:#cde2fb;--q1:#86b6ef;--q2:#3987e5;--q3:#1c5cab;--q4:#0d366b;--hl:#fff3d6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121211;--surface:#1a1a19;--line:#34342f;--grid:#2a2a27;--t1:#f0efec;--t2:#c3c2b7;--t3:#8f8e85;
+--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--good:#0ca30c;--crit:#e66767;--warn:#fab219;
+--q0:#0d366b;--q1:#184f95;--q2:#2a78d6;--q3:#6da7ec;--q4:#cde2fb;--hl:#3a3320}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121211;--surface:#1a1a19;--line:#34342f;--grid:#2a2a27;--t1:#f0efec;--t2:#c3c2b7;--t3:#8f8e85;
+--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--good:#0ca30c;--crit:#e66767;--warn:#fab219;
+--q0:#0d366b;--q1:#184f95;--q2:#2a78d6;--q3:#6da7ec;--q4:#cde2fb;--hl:#3a3320}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t1);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}h2{font-size:20px;margin:44px 0 4px}h3{font-size:15px;margin:0 0 2px}
+p{margin:6px 0;color:var(--t2);max-width:76ch}.sub{color:var(--t3);font-size:13px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:12px}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.tile .v{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.15}.tile .k{color:var(--t2);font-size:13px}.tile .d{color:var(--t3);font-size:12px}
+.arrow{color:var(--t3);font-weight:400;font-size:18px;padding:0 4px}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--t2);font-size:11px;font-family:inherit}
+.axis{stroke:var(--line)}.gridl{stroke:var(--grid)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--t2);margin:4px 0 6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:9;max-width:320px;display:none}
+.tip b{font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:var(--t1);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer}
+button.on{background:var(--t1);color:var(--surface)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--s1)}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--grid)}th{color:var(--t2);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+details{margin-top:8px}summary{cursor:pointer;color:var(--t2);font-size:13px}
+.node{cursor:pointer}.node rect{fill:var(--surface);stroke:var(--line);stroke-width:1.5;rx:8}.node.sel rect{stroke:var(--s1);stroke-width:2.5;fill:var(--hl)}.node text{fill:var(--t1);font-size:12px;font-weight:600}.node text.s{fill:var(--t3);font-weight:400;font-size:10.5px}
+.edge{fill:none;stroke:var(--line);stroke-width:1.5}.dot{fill:var(--s1)}.dot.o{fill:var(--s2)}.dot.g{fill:var(--s3)}
+.phase rect{fill:var(--surface);stroke:var(--line);stroke-width:1.5;rx:8;transition:fill .25s,stroke .25s}.phase.act rect{fill:var(--hl);stroke:var(--s2);stroke-width:2.5}.phase text{fill:var(--t1);font-size:12px;font-weight:600}.phase text.s{fill:var(--t3);font-weight:400;font-size:10.5px}
+.cmp{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:18px;align-items:center}@media(max-width:720px){.cmp{grid-template-columns:1fr}}
+.cmprow{display:grid;grid-template-columns:54px 1fr 110px;gap:10px;align-items:center;margin:9px 0}.cmprow .trk{background:var(--grid);border-radius:5px;height:18px;overflow:hidden}.cmprow .bar{height:100%;border-radius:5px;width:0;transition:width .7s cubic-bezier(.2,.7,.2,1)}
+.cmprow .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.cmprow .lab{color:var(--t2)}
+.badge.warnb{border-color:var(--warn);color:var(--warn)}.gh{display:inline-block;height:10px;border-radius:3px;background:var(--s1);vertical-align:middle;margin-right:8px}tr.this td{background:var(--hl);font-weight:600}#t_cost td.n,#t_cost th.n,#t_cost td:nth-child(4){white-space:nowrap}#t_cost table{min-width:860px}
+.traj{display:grid;gap:6px}.stepb{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}.stepb.show{opacity:1;transform:none}
+.stepb code{font-size:12px;color:var(--t2);word-break:break-word}.stepb.final.ok{border-color:var(--good)}.stepb.final.bad{border-color:var(--crit)}
+.badge{display:inline-block;font-size:11.5px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);color:var(--t2)}.badge.ok{border-color:var(--good);color:var(--good)}.badge.bad{border-color:var(--crit);color:var(--crit)}
+ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max-width:80ch}ul.ins b{color:var(--t1)}
+@media (prefers-reduced-motion:reduce){.dot{display:none}.stepb{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="controls" style="justify-content:space-between"><span class="sub">Run <b>agentic-nemorl-1n-1201</b> · Rhea (Vera Rubin) · 1 December 2026</span><button id="theme" aria-label="Switch between light and dark theme">Theme</button></div>
+<h1>Post-training Nemotron 3.5 Lightning for a tool-use task</h1>
+<p>NeMo RL trained a LoRA adapter with reinforcement learning on a cricket scorebook agent task. On 600 held-out tasks the adapter raised accuracy from 93.2% to 99.5% and cut output tokens by 65%. This page covers the first training run; a retrain on the corrected dataset was still in progress when it was written.</p>
+<div class="grid g4" id="tiles"></div>
+
+<h2>Before and after</h2>
+<p>Base model against base plus adapter on the benchmark, one measure at a time. Bars start at zero.</p>
+<div class="card"><div class="controls" id="cmp_btn" role="group" aria-label="Measure"></div>
+<div class="cmp"><div><h3 style="font-size:17px">Nemotron-3.5-Lightning-30B-A3B</h3><p class="sub" style="margin:2px 0">hybrid Mamba-Transformer, mixture of experts</p><p class="sub" style="margin:2px 0">NeMo RL (GRPO) + LoRA rank 32, 60 steps, token cost 0.1, extra-call cost 0.1</p></div>
+<div id="cmp_bars"></div></div><p class="sub" id="cmp_note"></p></div>
+
+<h2>End-to-end flow</h2>
+<p>Select a stage to see what ran there. Moving dots show the direction of data: blue for datasets and tasks, orange for model weights, green for measurements.</p>
+<div class="card"><svg id="flow" viewBox="0 0 1080 330" role="img" aria-label="Pipeline from source dataset to published adapter"></svg><div id="flowinfo" style="min-height:66px;margin-top:8px"></div></div>
+
+<h2>What one training step does</h2>
+<p>Each of the 60 steps runs this loop on one node with 4 GPUs: 32 tasks, 8 episodes each, 256 episodes. The highlighted box follows the playback below.</p>
+<div class="card"><svg id="loop" viewBox="0 0 1080 150" role="img" aria-label="Training step loop"></svg></div>
+
+<h2>Training playback</h2>
+<p>Play the run step by step. Reward counts a correct final answer as 1, minus small costs for output tokens and for tool calls beyond the reference solution.</p>
+<div class="card">
+<div class="controls"><button id="play">Play</button><input id="scrub" type="range" min="1" max="60" value="1" aria-label="Training step"><span id="stepinfo" style="min-width:270px;font-variant-numeric:tabular-nums"></span></div>
+<div class="grid g2">
+<div><h3>Average reward per step</h3><div id="c_reward"></div></div>
+<div><h3>Output tokens per episode</h3><div id="c_len"></div></div>
+<div><h3>Training loss per step</h3><p class="sub">GRPO loss on the step's 256 episodes. It is not expected to fall steadily: it depends on that step's advantages.</p><div id="c_loss"></div></div>
+<div><h3>Generation KL error per step</h3><p class="sub">Gap between the token probabilities vLLM sampled with and the ones the trainer recomputes. Small values mean rollouts and training agree.</p><div id="c_kl"></div></div>
+<div><h3>Step time by phase (seconds)</h3><div class="legend" id="lg_phase"></div><div id="c_phase"></div></div>
+<div><h3>Tool calls per episode at this point</h3><p class="sub">Share of the 256 episodes in the rollout batch nearest to the selected step. Reference solutions use 3 or 4 calls.</p><div id="c_calls"></div></div>
+</div>
+<h3 style="margin-top:14px">Accuracy by task type over the run</h3>
+<p class="sub">Each column is one rollout batch of 256 episodes in time order (62 batches: two steps were re-run after job cut-offs). Darker is more accurate.</p>
+<div id="c_heat"></div>
+<details><summary>Per-step table</summary><div class="tw" id="t_steps"></div></details>
+</div>
+
+<h2>Episodes: base model and adapter on the same task</h2>
+<p>Three benchmark tasks where the base model answered wrongly and the adapter answered correctly, replayed call by call.</p>
+<div class="card"><div class="controls"><select id="exsel" aria-label="Example task"></select><button id="replay">Replay</button></div><p id="exq" style="color:var(--t1)"></p>
+<div class="grid g2"><div><h3>Base model</h3><div class="traj" id="tr_base"></div></div><div><h3>Base + adapter</h3><div class="traj" id="tr_tuned"></div></div></div></div>
+
+<h2>Benchmark</h2>
+<p>600 held-out tasks, 4 sampled episodes each, both models served by SGLang on one GPU.</p>
+<div class="card">
+<div class="controls"><button id="b_replay" class="on">Client replays earlier reasoning (as in training)</button><button id="b_drop">Client drops earlier reasoning</button></div>
+<div class="legend"><span><i style="background:var(--s1)"></i>Base model</span><span><i style="background:var(--s2)"></i>Base + adapter</span></div>
+<div id="c_bench"></div><div class="tw" id="t_bench"></div></div>
+
+<h2>Benchmark in detail</h2>
+<p>The same 2,400 episodes per model, looked at as distributions and tool-call patterns.</p>
+<div class="card">
+<div class="legend"><span><i style="background:var(--s1)"></i>Base model</span><span><i style="background:var(--s2)"></i>Base + adapter</span></div>
+<div class="grid g2">
+<div><h3>Output tokens per episode</h3><div id="h_tok"></div></div>
+<div><h3>Seconds per episode (64 running at once)</h3><div id="h_sec"></div></div>
+<div><h3>Model turns per episode</h3><div id="h_turn"></div></div>
+<div><h3>Tasks by how many of their 4 episodes were correct</h3><div id="h_pass"></div></div>
+</div>
+<h3 style="margin-top:14px">Most common tool-call sequences</h3>
+<div class="grid g2"><div class="tw" id="t_seq_b"></div><div class="tw" id="t_seq_t"></div></div>
+<h3 style="margin-top:14px">Use of the calculate tool by task type</h3><div class="tw" id="t_calc"></div>
+<h3 style="margin-top:14px">Failures</h3><p id="failp"></p><div class="tw" id="t_fail"></div></div>
+
+<h2>What changed in the weights</h2>
+<p>Relative change of each of the 99 weight matrices the adapter touches (size of the merged update divided by the size of the original weight), by layer.</p>
+<div class="card"><div class="legend"><span><i style="background:var(--s1)"></i>Mamba input projection</span><span><i style="background:var(--s2)"></i>Attention q/k/v/o projections</span><span><i style="background:var(--s3)"></i>Shared-expert MLP</span></div>
+<div id="c_w"></div><div class="tw" id="t_w"></div><p class="sub" id="w_note"></p></div>
+
+<h2>Training cost</h2>
+<p>Compute used by this training run and what it bought on the benchmark.</p>
+<div class="card"><div class="tw" id="t_cost"></div><p class="sub" id="cost_note"></p></div>
+
+<h2>Telemetry playback, start to end</h2>
+<p>The same measurements replayed from the first job's start to the last job's end. The charts draw as time advances and the readouts show the current 30-second bucket.</p>
+<div class="card">
+<div class="controls"><button id="tplay">Play</button><select id="tspeed" aria-label="Playback speed"><option value="160">1×</option><option value="70" selected>2×</option><option value="30">4×</option></select><input id="tscrub" type="range" min="0" max="1" value="0" aria-label="Time"><span id="tinfo" style="min-width:300px;font-variant-numeric:tabular-nums"></span></div>
+<div class="grid g4" id="tread"></div>
+<div class="grid g3" id="tanim" style="margin-top:10px"></div>
+<h3 style="margin-top:14px">Each GPU separately</h3><p class="sub">The four GPUs of whichever node was running at that time.</p>
+<div class="legend"><span><i style="background:var(--s1)"></i>GPU 0</span><span><i style="background:var(--s2)"></i>GPU 1</span><span><i style="background:var(--s3)"></i>GPU 2</span><span><i style="background:var(--s4)"></i>GPU 3</span></div>
+<div class="grid g2" id="tgpu"></div></div>
+
+<h2>Telemetry during training</h2>
+<p>Sampled every 5 seconds on the node of each job, shown in 30-second buckets. The three jobs ran one after another on different nodes; the grey bands are job start-up (model loading, engine start).</p>
+<div class="card"><div class="grid g2" id="tel"></div>
+<h3 style="margin-top:14px">Per GPU, whole run</h3><div class="tw" id="t_gpu"></div>
+<h3 style="margin-top:14px">What was collected</h3><div class="tw" id="t_metrics"></div></div>
+
+<h2>Dataset</h2>
+<p>Built with NeMo Curator from the cricket reasoning dataset. Counts below are for the corrected dataset now published. This run trained on the first upload, which had 95,788 training tasks including 1,786 ambiguous ones that were later removed.</p>
+<div class="card"><div class="grid g4" id="ds"></div><div class="tw" id="t_ds" style="margin-top:10px"></div></div>
+
+<h2>Insights and caveats</h2>
+<div class="card"><ul class="ins" id="ins"></ul></div>
+</main>
+<div class="tip" id="tip"></div>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent);
+const $=id=>document.getElementById(id),tip=$('tip');
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const f=(x,d=2)=>x==null||isNaN(x)?'n/a':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=x=>f(100*x,2)+'%';
+const S=(t,a={},kids='')=>`<${t} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}>${kids}</${t}>`;
+function showTip(e,html){tip.innerHTML=html;tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px'}
+const hideTip=()=>tip.style.display='none';
+$('theme').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=dark?'light':'dark';renderAll()};
+function ticks(lo,hi,n=4){const st=(hi-lo)/n,p=Math.pow(10,Math.floor(Math.log10(st))),m=[1,2,2.5,5,10].find(m=>m*p>=st)*p,a=[];for(let v=Math.ceil(lo/m)*m;v<=hi+1e-9;v+=m)a.push(+v.toFixed(10));return a}
+
+/* line chart: one y axis, hover crosshair, optional cursor and bands */
+function lineChart(el,o){const W=520,H=o.h||190,L=46,R=12,T=10,B=26,xs=o.x,n=xs.length;
+ let lo=o.min??Math.min(...o.series.flatMap(s=>s.v.filter(v=>v!=null))),hi=o.max??Math.max(...o.series.flatMap(s=>s.v.filter(v=>v!=null)));if(hi===lo)hi=lo+1;
+ const X=i=>L+(W-L-R)*(n>1?i/(n-1):.5),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));let g='';
+ (o.bands||[]).forEach(b=>g+=S('rect',{x:X(b[0]),y:T,width:Math.max(1,X(b[1])-X(b[0])),height:H-T-B,fill:'var(--grid)',opacity:.9}));
+ ticks(lo,hi).forEach(t=>{g+=S('line',{class:'gridl',x1:L,x2:W-R,y1:Y(t),y2:Y(t)})+S('text',{x:L-6,y:Y(t)+4,'text-anchor':'end'},o.fmt?o.fmt(t):t)});
+ const xt=o.xticks||[0,Math.floor(n/4),Math.floor(n/2),Math.floor(3*n/4),n-1];xt.forEach(i=>g+=S('text',{x:X(i),y:H-8,'text-anchor':'middle'},o.xfmt?o.xfmt(xs[i]):xs[i]));
+ g+=S('text',{x:W-R,y:H-8,'text-anchor':'end',fill:'var(--t3)'},'');
+ const cid='clip'+(lineChart.n=(lineChart.n||0)+1);g+=`<clipPath id="${cid}"><rect class="clipr" x="${L}" y="0" width="${W-L-R}" height="${H}"/></clipPath><g clip-path="url(#${cid})">`;
+ o.series.forEach(s=>{let d='',pen=false;s.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});g+=S('path',{d,fill:'none',stroke:s.c,'stroke-width':2,'stroke-linejoin':'round'})});g+='</g>';
+ g+=S('line',{class:'cur',x1:0,x2:0,y1:T,y2:H-B,stroke:'var(--t1)','stroke-width':1.5,opacity:0})+S('line',{class:'hov',x1:0,x2:0,y1:T,y2:H-B,stroke:'var(--t3)','stroke-dasharray':'3 3',opacity:0});
+ g+=S('rect',{class:'hit',x:L,y:T,width:W-L-R,height:H-T-B,fill:'transparent'});
+ el.innerHTML=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':o.label||''},g);
+ const svg=el.firstChild,hov=svg.querySelector('.hov'),cur=svg.querySelector('.cur');
+ svg.querySelector('.hit').onmousemove=e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W,i=Math.max(0,Math.min(n-1,Math.round((px-L)/(W-L-R)*(n-1))));hov.setAttribute('x1',X(i));hov.setAttribute('x2',X(i));hov.setAttribute('opacity',1);
+  showTip(e,`<b>${o.xname||''} ${o.xfmt?o.xfmt(xs[i]):xs[i]}</b><br>`+o.series.map(s=>`${s.n}: <b>${s.v[i]==null?'n/a':(o.fmt?o.fmt(s.v[i]):s.v[i])}</b>`).join('<br>'))};
+ svg.querySelector('.hit').onmouseleave=()=>{hov.setAttribute('opacity',0);hideTip()};
+ return {cursor(i){cur.setAttribute('x1',X(i));cur.setAttribute('x2',X(i));cur.setAttribute('opacity',1)},reveal(i){svg.querySelector('.clipr').setAttribute('width',Math.max(0,X(i)-L+1));this.cursor(i)}}}
+
+/* ---------- headline tiles ---------- */
+const EV=D.eval.replay,b=EV.base,t=EV.tuned,TS=D.tel_summary;
+function tiles(){const it=[['Benchmark accuracy',`${f(100*b.accuracy,1)}%<span class="arrow">→</span>${f(100*t.accuracy,1)}%`,'base → adapter, 2,400 episodes each'],
+ ['Output tokens per episode',`${f(b.mean_completion_tokens,0)}<span class="arrow">→</span>${f(t.mean_completion_tokens,0)}`,'65% fewer'],
+ ['Tool calls per episode',`${f(b.mean_tool_calls)}<span class="arrow">→</span>${f(t.mean_tool_calls)}`,'reference solutions use 3.5'],
+ ['Energy per correct answer',`${f(b.mwh_per_correct_answer,1)}<span class="arrow">→</span>${f(t.mwh_per_correct_answer,1)} mWh`,'serving GPU, SGLang'],
+ ['Training',`60 steps`,`${f(60*256,0)} episodes, 3 chained 40-minute jobs`],
+ ['Training GPU energy',`${f(TS.totals.gpu_energy_kwh)} kWh`,`4 GPUs at a time, ${f(TS.seconds/60,0)} minutes including start-ups`],
+ ['Trained weights',`95 MB`,`LoRA rank 32, ${D.merge.merged_tensors} weight pairs; base model 61 GB untouched`],
+ ['Dataset (corrected version)',`${f(D.dataset.tasks_train+D.dataset.tasks_test,0)} tasks`,`10 task types from ${f(D.dataset.matches,0)} matches`]];
+ $('tiles').innerHTML=it.map(x=>`<div class="card tile"><div class="k">${x[0]}</div><div class="v">${x[1]}</div><div class="d">${x[2]}</div></div>`).join('')}
+
+/* ---------- before and after ---------- */
+const CMP=[['Accuracy',r=>100*r.accuracy,v=>f(v,2)+'%',100,'Share of 2,400 episodes with the correct final number. Higher is better.'],
+ ['Output tokens',r=>r.mean_completion_tokens,v=>f(v,0),null,'Output tokens per episode, summed over all model turns. Lower is cheaper.'],
+ ['Tool calls',r=>r.mean_tool_calls,v=>f(v,2),null,'Tool calls per episode. Reference solutions use 3.5 on average.'],
+ ['Cut-off rate',r=>100*(1-r.finished_rate),v=>f(v,2)+'%',null,'Share of episodes that did not finish (output limit or 8 model turns reached). Lower is better.'],
+ ['Episode time',r=>r.wall_seconds*64/r.episodes,v=>f(v,1)+' s',null,'Approximate seconds per episode at 64 concurrent episodes (benchmark wall time x 64 / episodes). Lower is faster.'],
+ ['Energy per correct answer',r=>r.mwh_per_correct_answer,v=>f(v,1)+' mWh',null,'Serving-GPU energy over the benchmark divided by correct answers. Lower is better.']];
+let cmpSel=5;
+function cmp(){$('cmp_btn').innerHTML=CMP.map((c,i)=>`<button class="${i===cmpSel?'on':''}" data-i="${i}" aria-pressed="${i===cmpSel}">${c[0]}</button>`).join('');
+ $('cmp_btn').querySelectorAll('button').forEach(x=>x.onclick=()=>{cmpSel=+x.dataset.i;cmp()});
+ const c=CMP[cmpSel],vb=c[1](b),vt=c[1](t),max=c[3]||Math.max(vb,vt)*1.08||1;
+ $('cmp_bars').innerHTML=[['Base',vb,'--s1'],['Tuned',vt,'--s2']].map(r=>`<div class="cmprow"><span class="lab">${r[0]}</span><div class="trk"><div class="bar" style="background:var(${r[2]})" data-w="${Math.max(0,100*r[1]/max)}"></div></div><span class="val">${c[2](r[1])}</span></div>`).join('');
+ requestAnimationFrame(()=>requestAnimationFrame(()=>$('cmp_bars').querySelectorAll('.bar').forEach(e=>e.style.width=e.dataset.w+'%')));
+ const ch=vb?100*(vt-vb)/vb:null;$('cmp_note').textContent=c[4]+(ch==null||!isFinite(ch)?'':` Change from base to tuned: ${ch>0?'+':''}${f(ch,1)}%.`)}
+
+/* ---------- flow diagram ---------- */
+const NODES=[
+ ['src',20,30,'Source dataset','500,000 cricket Q&A rows','Balab2021/CricketData-T20-Reasoning-Qwen3.8-Full on Lustre. Every question row carries the match state it was computed from; that record is what the pipeline uses.'],
+ ['cur',230,30,'NeMo Curator 1.4','extract · dedup · filter · generate','Three Curator pipelines on one node (352 CPU threads, Xenna executor): extract one scorebook entry per legal delivery, exact de-duplication, consistency filter, task generation with reference tool traces, validation of every trace against the gold answer.'],
+ ['ds',440,30,'Agentic dataset','tasks + scorebook + checker','Tasks whose numbers sit behind four tools (find_match, get_score, get_batter, calculate), a scorebook of 394,701 innings states, and the checker. Published publicly on Hugging Face.'],
+ ['gym',440,140,'NeMo Gym environment','agent loop · tools · reward','The cricket_agent resources server serves the four tools from the scorebook and scores the final answer exactly. NeMo Gym\'s simple agent runs the multi-turn loop, replaying earlier reasoning each turn.'],
+ ['vllm',230,140,'vLLM rollouts','policy served on the 4 GPUs','NeMo RL starts one vLLM engine per GPU (sharing the GPU with the trainer) and exposes it over HTTP. NeMo RL requires vLLM for rollouts when rewards come from NeMo Gym, so SGLang is not used inside the training loop.'],
+ ['train',20,140,'NeMo RL trainer','GRPO + LoRA (Automodel)','Group Relative Policy Optimization with a leave-one-out baseline. Only a rank-32 LoRA adapter is trained; after each step the merged weights are pushed back to vLLM.'],
+ ['ad',20,250,'LoRA adapter','95 MB, 198 tensors','Exported from the step-60 checkpoint. This is the only thing uploaded to Hugging Face as model weights.'],
+ ['mrg',230,250,'Merge','W + 2·B·A into 14 shards','The adapter is merged into a copy of the checkpoint at the safetensors level so that any server that loads the base model loads the tuned one. The merged copy stays on Lustre.'],
+ ['sgl',440,250,'SGLang 0.5.20','Rubin build, tool + reasoning parsers','Serves base and merged models for evaluation and inference with --tool-call-parser qwen3_coder and --reasoning-parser nemotron_3.'],
+ ['bench',650,250,'Benchmark','600 tasks × 4 episodes','A client runs the agent loop against SGLang, executes tool calls with the same scorebook code, and scores answers with the dataset checker.'],
+ ['tel',650,140,'Telemetry sampler','GPU · NVLink · CPU · memory · network','A standard-library sampler on every node of every job: per-GPU utilisation, memory, power and temperature; NVLink counters; CPU and host memory; Ethernet and RoCE byte counters.'],
+ ['wb',860,140,'Weights & Biases','training metrics + analytics','NeMo RL logs per-step metrics; a separate analytics run holds telemetry time series, per-GPU tables and benchmark results.'],
+ ['hf',860,250,'Hugging Face','public dataset + adapter','Dataset Balab2021/CricketData-T20-Agentic-ToolUse and adapter Balab2021/Nemotron-3.5-Lightning-30B-A3B-Cricket-Agentic-NeMo-RL.']];
+const EDGES=[['src','cur','b'],['cur','ds','b'],['ds','gym','b'],['gym','vllm','b'],['vllm','train','b'],['train','vllm','o',-14],['train','ad','o'],['ad','mrg','o'],['mrg','sgl','o'],['sgl','bench','b'],['bench','hf','g'],['ds','hf','b',0,1],['tel','wb','g'],['bench','wb','g',0,2]];
+function flow(){const w=190,h=56,pos=Object.fromEntries(NODES.map(n=>[n[0],n]));let g='';
+ EDGES.forEach(([a,c,col,off=0,kind=0],i)=>{const A=pos[a],C=pos[c];let d;
+  if(kind===1)d=`M${A[1]+w} ${A[2]+h/2} H 955 V ${C[2]}`;else if(kind===2)d=`M${A[1]+w/2} ${A[2]} V ${A[2]-20} H ${C[1]+w/2} V ${C[2]+h}`;
+  else if(A[2]===C[2]){const y=A[2]+h/2+off;d=A[1]<C[1]?`M${A[1]+w} ${y} H ${C[1]}`:`M${A[1]} ${y} H ${C[1]+w}`}else d=`M${A[1]+w/2} ${A[2]+h} V ${C[2]}`;
+  g+=S('path',{class:'edge',d,id:'e'+i})+`<circle class="dot ${col==='o'?'o':col==='g'?'g':''}" r="4"><animateMotion dur="${2.6+i%3*.5}s" repeatCount="indefinite" begin="${i*.23}s"><mpath href="#e${i}"/></animateMotion></circle>`});
+ NODES.forEach(n=>g+=`<g class="node" data-id="${n[0]}" tabindex="0" role="button" aria-label="${n[3]}"><rect x="${n[1]}" y="${n[2]}" width="${w}" height="${h}"/><text x="${n[1]+12}" y="${n[2]+23}">${n[3]}</text><text class="s" x="${n[1]+12}" y="${n[2]+41}">${n[4]}</text></g>`);
+ $('flow').innerHTML=g;const pick=id=>{document.querySelectorAll('#flow .node').forEach(e=>e.classList.toggle('sel',e.dataset.id===id));const n=pos[id];$('flowinfo').innerHTML=`<h3>${n[3]}</h3><p>${n[5]}</p>`};
+ document.querySelectorAll('#flow .node').forEach(e=>{e.onclick=()=>pick(e.dataset.id);e.onkeydown=k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();pick(e.dataset.id)}}});pick('cur')}
+
+/* ---------- step loop ---------- */
+const PH=[['Sample tasks','32 tasks × 8 episodes','data_processing'],['Rollouts','vLLM generates, agent calls tools','generation'],['Reward','exact answer check','reward_calculation'],['Log-probs + advantages','policy and reference','policy_and_reference_logprobs'],['LoRA update','GRPO loss, Automodel','policy_training'],['Weight sync','merged weights to vLLM','prepare_for_generation/total']];
+function loop(){let g='';const w=160,h=58,gap=(1080-6*w)/5;PH.forEach((p,i)=>{const x=i*(w+gap);g+=`<g class="phase" id="ph${i}"><rect x="${x}" y="30" width="${w}" height="${h}"/><text x="${x+10}" y="54">${p[0]}</text><text class="s" x="${x+10}" y="72">${p[1]}</text><text class="s" id="pht${i}" x="${x+10}" y="106"></text></g>`;if(i<5)g+=S('path',{class:'edge',d:`M${x+w} 59 H ${x+w+gap}`})});
+ g+=S('path',{class:'edge',d:`M${1080-w/2} 88 V 130 H ${w/2} V 88`})+S('text',{x:540,y:144,'text-anchor':'middle'},'next step');$('loop').innerHTML=g}
+
+/* ---------- playback ---------- */
+const ST=D.steps,BT=D.batches,PK=[['generation','Rollouts','--s1'],['policy_and_reference_logprobs','Log-probs','--s2'],['policy_training','LoRA update','--s3'],['prepare_for_generation/total','Weight sync','--s4']];
+let cur=1,timer=null,sub=0,chR,chL,chLo,chK;
+function phaseChart(){const W=520,H=190,L=46,R=12,T=10,B=26,n=ST.length,bw=(W-L-R)/n,max=Math.max(...ST.map(s=>s['Total step time']));const Y=v=>T+(H-T-B)*(1-v/max);let g='';
+ ticks(0,max).forEach(t=>g+=S('line',{class:'gridl',x1:L,x2:W-R,y1:Y(t),y2:Y(t)})+S('text',{x:L-6,y:Y(t)+4,'text-anchor':'end'},t));
+ ST.forEach((s,i)=>{let acc=0;const parts=PK.map(p=>[p[2],s[p[0]]||0]);const other=Math.max(0,s['Total step time']-parts.reduce((a,p)=>a+p[1],0));parts.push(['--s5',other]);
+  parts.forEach(([c,v])=>{if(v>0){g+=S('rect',{x:L+i*bw+1,y:Y(acc+v),width:Math.max(1,bw-2),height:Math.max(0,Y(acc)-Y(acc+v)-1),fill:`var(${c})`});}acc+=v});
+  g+=S('rect',{class:'ph',x:L+i*bw,y:T,width:bw,height:H-T-B,fill:'transparent','data-i':i})});
+ [1,15,30,45,60].forEach(s=>g+=S('text',{x:L+(s-.5)*bw,y:H-8,'text-anchor':'middle'},s));
+ g+=S('rect',{id:'phcur',x:0,y:T,width:bw,height:H-T-B,fill:'none',stroke:'var(--t1)','stroke-width':1.5});
+ $('c_phase').innerHTML=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Step time by phase'},g);
+ $('lg_phase').innerHTML=PK.map(p=>`<span><i style="background:var(${p[2]})"></i>${p[1]}</span>`).join('')+`<span><i style="background:var(--s5)"></i>Other</span>`;
+ $('c_phase').querySelectorAll('.ph').forEach(r=>{r.onmousemove=e=>{const s=ST[+r.dataset.i];showTip(e,`<b>Step ${s.step}</b>: ${f(s['Total step time'],1)} s<br>`+PK.map(p=>`${p[1]}: <b>${f(s[p[0]]||0,1)} s</b>`).join('<br>'))};r.onmouseleave=hideTip;r.onclick=()=>setStep(+r.dataset.i+1)});
+ return i=>$('phcur').setAttribute('x',L+i*bw)}
+let phCur;
+function heat(){const types=Object.keys(BT[0].by).sort(),W=1060,L=118,cw=(W-L-6)/BT.length,ch=17;const col=v=>{const s=['--q0','--q1','--q2','--q3','--q4'];return `var(${s[Math.max(0,Math.min(4,Math.floor((v-.5)/.5*5)))]})`};let g='';
+ types.forEach((q,r)=>{g+=S('text',{x:L-8,y:r*(ch+2)+13,'text-anchor':'end'},q);BT.forEach((bb,c)=>{const v=bb.by[q];g+=S('rect',{class:'hc',x:L+c*cw+1,y:r*(ch+2),width:Math.max(1,cw-2),height:ch,rx:2,fill:v==null?'var(--grid)':col(v),'data-q':q,'data-c':c})})});
+ const H=types.length*(ch+2)+34;g+=S('rect',{id:'hcur',x:L,y:-2,width:cw,height:types.length*(ch+2)+2,fill:'none',stroke:'var(--t1)','stroke-width':1.5});
+ [['≤60%','--q0'],['70%','--q1'],['80%','--q2'],['90%','--q3'],['100%','--q4']].forEach((k,i)=>{g+=S('rect',{x:L+i*74,y:H-22,width:14,height:12,rx:2,fill:`var(${k[1]})`})+S('text',{x:L+i*74+19,y:H-12},k[0])});
+ $('c_heat').innerHTML=S('svg',{viewBox:`0 -4 ${W} ${H+4}`,role:'img','aria-label':'Accuracy by task type and rollout batch'},g);
+ $('c_heat').querySelectorAll('.hc').forEach(r=>{r.onmousemove=e=>{const bb=BT[+r.dataset.c];showTip(e,`<b>${r.dataset.q}</b>, batch ${bb.i}<br>accuracy <b>${bb.by[r.dataset.q]==null?'n/a':pct(bb.by[r.dataset.q])}</b><br>all types: ${pct(bb.acc)}`)};r.onmouseleave=hideTip});
+ return c=>$('hcur').setAttribute('x',L+c*cw)}
+let hCur;
+function calls(bi){const bb=BT[bi],W=520,H=170,L=46,B=26,T=10,ks=['2','3','4','5','6'],bw=(W-L-12)/ks.length;let g='';[0,.25,.5,.75,1].forEach(t=>g+=S('line',{class:'gridl',x1:L,x2:W-12,y1:T+(H-T-B)*(1-t),y2:T+(H-T-B)*(1-t)})+S('text',{x:L-6,y:T+(H-T-B)*(1-t)+4,'text-anchor':'end'},t*100+'%'));
+ ks.forEach((k,i)=>{const v=((bb.calls_dist[k]||0)+(k==='2'?(bb.calls_dist['1']||0)+(bb.calls_dist['0']||0):0))/256,hh=(H-T-B)*v;g+=S('rect',{x:L+i*bw+bw*.2,y:H-B-hh,width:bw*.6,height:hh,rx:4,fill:'var(--s1)'})+S('text',{x:L+i*bw+bw/2,y:H-B-hh-5,'text-anchor':'middle',fill:'var(--t1)'},f(100*v,0)+'%')+S('text',{x:L+i*bw+bw/2,y:H-8,'text-anchor':'middle'},k==='2'?'≤2 calls':k==='6'?'6+':k)});
+ $('c_calls').innerHTML=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Tool calls distribution'},g)}
+function setStep(s){cur=Math.max(1,Math.min(60,s));$('scrub').value=cur;const st=ST[cur-1],bi=Math.min(BT.length-1,Math.round((cur-1)/59*(BT.length-1)));
+ $('stepinfo').innerHTML=`Step <b>${cur}</b>/60 · reward <b>${f(st['Avg Reward'],3)}</b> · ${f(st['Mean Generation Length'],0)} tokens · ${f(st['Total step time'],0)} s`;
+ chR.cursor(cur-1);chL.cursor(cur-1);chLo.cursor(cur-1);chK.cursor(cur-1);phCur(cur-1);hCur(bi);calls(bi);
+ PH.forEach((p,i)=>{$('pht'+i).textContent=st[p[2]]!=null?f(st[p[2]],1)+' s in step '+cur:''})}
+function tick(){sub=(sub+1)%PH.length;PH.forEach((_,i)=>$('ph'+i).classList.toggle('act',i===sub));if(sub===0){if(cur>=60){stop();return}setStep(cur+1)}}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play';$('play').classList.remove('on')}
+$('play').onclick=()=>{if(timer){stop();return}if(cur>=60)setStep(1);timer=setInterval(tick,110);$('play').textContent='Pause';$('play').classList.add('on')};
+$('scrub').oninput=e=>setStep(+e.target.value);
+
+/* ---------- episode replay ---------- */
+let exTimer=[];
+function traj(el,r){const items=r.calls.map((c,i)=>`<div class="stepb"><b>${i+1}. ${c.name}</b><br><code>${Object.entries(c.args||{}).map(([k,v])=>k+'='+v).join(', ')}</code>${c.error?`<br><span class="badge bad">tool error</span>`:''}</div>`);
+ items.push(`<div class="stepb final ${r.correct?'ok':'bad'}"><b>Final answer: ${r.pred==null?'none':r.pred}</b> <span class="badge ${r.correct?'ok':'bad'}">${r.correct?'correct':'wrong'}</span><br><span class="sub">gold ${r.gold} · ${r.completion_tokens} output tokens · ${r.turns} model turns · ${f(r.seconds,1)} s</span></div>`);
+ el.innerHTML=items.join('');[...el.children].forEach((c,i)=>exTimer.push(setTimeout(()=>c.classList.add('show'),350+i*650)))}
+function showEx(){exTimer.forEach(clearTimeout);exTimer=[];const e=D.examples[+$('exsel').value];$('exq').textContent=e.question.replace(/\n+/g,' ');traj($('tr_base'),e.base);traj($('tr_tuned'),e.tuned)}
+
+/* ---------- benchmark ---------- */
+let mode='replay';
+function bench(){const E=D.eval[mode],bs=E.base,tu=E.tuned,qs=Object.keys(bs.by_type).sort(),W=1060,H=230,L=46,T=12,B=44,gw=(W-L-10)/(qs.length+1),lo=0;const Y=v=>T+(H-T-B)*(1-(Math.max(lo,v)-lo)/(1-lo));let g='';
+ [0,.25,.5,.75,1].forEach(v=>g+=S('line',{class:'gridl',x1:L,x2:W-10,y1:Y(v),y2:Y(v)})+S('text',{x:L-6,y:Y(v)+4,'text-anchor':'end'},v*100+'%'));
+ const groups=[['all tasks',bs.accuracy,tu.accuracy]].concat(qs.map(q=>[q,bs.by_type[q].accuracy,tu.by_type[q].accuracy]));
+ groups.forEach((gr,i)=>{const x=L+i*gw+gw*.14,bw=gw*.34;[[gr[1],'--s1','Base'],[gr[2],'--s2','Adapter']].forEach(([v,c,nm],j)=>{g+=S('rect',{class:'bb',x:x+j*(bw+2),y:Y(v),width:bw,height:H-B-Y(v),rx:4,fill:`var(${c})`,'data-t':`<b>${gr[0]}</b><br>${nm}: <b>${pct(v)}</b>`})});
+  g+=S('text',{x:x+bw+1,y:H-B+15,'text-anchor':'middle',fill:i?'var(--t2)':'var(--t1)','font-weight':i?400:700},gr[0].replace('_',' '))+S('text',{x:x+bw+1,y:H-B+30,'text-anchor':'middle',fill:'var(--t3)'},`${f(100*gr[1],1)} → ${f(100*gr[2],1)}`)});
+ $('c_bench').innerHTML=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Benchmark accuracy by task type'},g);
+ $('c_bench').querySelectorAll('.bb').forEach(r=>{r.onmousemove=e=>showTip(e,r.dataset.t);r.onmouseleave=hideTip});
+ const rows=[['Accuracy',pct(bs.accuracy),pct(tu.accuracy)],['Solved in at least 1 of 4 episodes',pct(bs.pass_at_k),pct(tu.pass_at_k)],['Episodes ending in an empty visible reply',pct(bs.empty_final_rate),pct(tu.empty_final_rate)],['Tool calls per episode',f(bs.mean_tool_calls),f(tu.mean_tool_calls)],['Tool calls beyond the reference solution',f(bs.mean_extra_calls),f(tu.mean_extra_calls)],['Tool calls that returned an error',pct(bs.tool_error_rate),pct(tu.tool_error_rate)],['Output tokens per episode',f(bs.mean_completion_tokens,0),f(tu.mean_completion_tokens,0)],['Output tokens per second (64 concurrent episodes)',f(bs.completion_tokens_per_second,0),f(tu.completion_tokens_per_second,0)],['Benchmark wall time',f(bs.wall_seconds,0)+' s',f(tu.wall_seconds,0)+' s'],['Serving GPU mean power',f(bs.gpu0_power_w_mean,0)+' W',f(tu.gpu0_power_w_mean,0)+' W'],['Serving GPU energy per correct answer',f(bs.mwh_per_correct_answer,1)+' mWh',f(tu.mwh_per_correct_answer,1)+' mWh']];
+ $('t_bench').innerHTML=`<table><tr><th>Measure</th><th class="n">Base model</th><th class="n">Base + adapter</th></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join('')}</table>`}
+$('b_replay').onclick=()=>{mode='replay';$('b_replay').classList.add('on');$('b_drop').classList.remove('on');bench()};
+$('b_drop').onclick=()=>{mode='drop';$('b_drop').classList.add('on');$('b_replay').classList.remove('on');bench()};
+
+/* ---------- benchmark detail ---------- */
+function gbars(el,labels,vb,vt,label){const W=520,H=190,L=40,R=8,T=10,B=40,n=labels.length,gw=(W-L-R)/n,sb=vb.reduce((a,x)=>a+x,0)||1,st=vt.reduce((a,x)=>a+x,0)||1,max=Math.max(...vb.map(v=>v/sb),...vt.map(v=>v/st))*1.1||1;const Y=v=>T+(H-T-B)*(1-v/max);let g='';
+ ticks(0,max*100,4).forEach(t=>g+=S('line',{class:'gridl',x1:L,x2:W-R,y1:Y(t/100),y2:Y(t/100)})+S('text',{x:L-6,y:Y(t/100)+4,'text-anchor':'end'},t+'%'));
+ labels.forEach((lb,i)=>{const bw=gw*.36,x=L+i*gw+gw*.12;[[vb[i]/sb,vb[i],'--s1','Base'],[vt[i]/st,vt[i],'--s2','Adapter']].forEach(([v,c,col,nm],j)=>{if(v>0)g+=S('rect',{class:'bb',x:x+j*(bw+2),y:Y(v),width:bw,height:H-B-Y(v),rx:3,fill:`var(${col})`,'data-t':`<b>${lb}</b><br>${nm}: <b>${f(100*v,1)}%</b> (${f(c,0)})`})});
+  g+=S('text',{x:x+bw+1,y:H-B+14,'text-anchor':'middle'},lb)});
+ el.innerHTML=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':label},g);el.querySelectorAll('.bb').forEach(r=>{r.onmousemove=e=>showTip(e,r.dataset.t);r.onmouseleave=hideTip})}
+function benchDetail(){const X=D.x.bench,bb=X.base,tt=X.tuned,rng=e=>e.map((v,i)=>i<e.length-1?`${v}–${e[i+1]}`:`${v}+`);
+ gbars($('h_tok'),rng(X.tok_edges),bb.tok,tt.tok,'Output tokens per episode');gbars($('h_sec'),rng(X.sec_edges),bb.sec,tt.sec,'Seconds per episode');
+ const tk=[...new Set([...Object.keys(bb.turns),...Object.keys(tt.turns)])].sort((a,c)=>a-c);gbars($('h_turn'),tk.map(k=>k+' turns'),tk.map(k=>bb.turns[k]||0),tk.map(k=>tt.turns[k]||0),'Model turns per episode');
+ const pk=['0','1','2','3','4'];gbars($('h_pass'),pk.map(k=>k+' of 4'),pk.map(k=>bb.passk[k]||0),pk.map(k=>tt.passk[k]||0),'Tasks by correct episodes');
+ const seq=(m,nm)=>`<table><tr><th>${nm}: sequence</th><th class="n">Episodes</th><th class="n">Share</th><th class="n">Correct</th></tr>${m.seqs.map(([q,c])=>`<tr><td>${q}</td><td class="n">${f(c,0)}</td><td class="n">${f(100*c/m.n,1)}%</td><td class="n">${pct(m.seq_correct[q])}</td></tr>`).join('')}</table>`;
+ $('t_seq_b').innerHTML=seq(bb,'Base model');$('t_seq_t').innerHTML=seq(tt,'Base + adapter');
+ $('t_calc').innerHTML=`<table><tr><th>Task type</th><th class="n">Base: episodes using calculate</th><th class="n">Adapter: episodes using calculate</th><th class="n">Base tool calls</th><th class="n">Adapter tool calls</th><th class="n">Base accuracy</th><th class="n">Adapter accuracy</th></tr>${Object.keys(bb.calc).map(q=>`<tr><td>${q}</td><td class="n">${f(100*bb.calc[q].calc,1)}%</td><td class="n">${f(100*tt.calc[q].calc,1)}%</td><td class="n">${f(bb.calc[q].calls)}</td><td class="n">${f(tt.calc[q].calls)}</td><td class="n">${pct(bb.calc[q].acc)}</td><td class="n">${pct(tt.calc[q].acc)}</td></tr>`).join('')}</table>`;
+ const fl=m=>`${m.fail.total} of ${f(m.n,0)} episodes failed (${m.fail.wrong_number} wrong number, ${m.fail.no_answer_line} without a final-answer line, ${m.fail.unfinished} unfinished)`;
+ $('failp').innerHTML=`<b>Base model:</b> ${fl(bb)}. <b>Base + adapter:</b> ${fl(tt)}. The adapter's failures are listed below${tt.fail.total>tt.wrong_examples.length?` (first ${tt.wrong_examples.length})`:''}.`;
+ $('t_fail').innerHTML=`<table><tr><th>Task</th><th>Type</th><th class="n">Gold</th><th class="n">Answered</th><th>Tool calls</th><th>calculate expression</th></tr>${tt.wrong_examples.map(w=>`<tr><td>${w.qid}</td><td>${w.qtype}</td><td class="n">${w.gold}</td><td class="n">${w.pred}</td><td>${w.calls.join(' → ')}</td><td>${w.expr||'(none: arithmetic done without the tool)'}</td></tr>`).join('')}</table>`}
+
+/* ---------- weights ---------- */
+function weights(){const M=D.x.merge_tensors.map(([n,v])=>{const mt=n.startsWith('mtp'),li=+n.match(/layers\.(\d+)\./)[1],k=n.includes('in_proj')?0:n.includes('shared_experts')?2:1;return {n,v:100*v,mt,li,k}});
+ const bk=M.filter(m=>!m.mt),W=1060,H=230,L=46,R=12,T=12,B=30,maxL=Math.max(...bk.map(m=>m.li)),maxV=Math.max(...bk.map(m=>m.v))*1.08;const X=l=>L+(W-L-R)*l/maxL,Y=v=>T+(H-T-B)*(1-v/maxV);let g='';
+ ticks(0,maxV,4).forEach(t=>g+=S('line',{class:'gridl',x1:L,x2:W-R,y1:Y(t),y2:Y(t)})+S('text',{x:L-6,y:Y(t)+4,'text-anchor':'end'},f(t,1)+'%'));
+ for(let l=0;l<=maxL;l+=5)g+=S('text',{x:X(l),y:H-10,'text-anchor':'middle'},'layer '+l);
+ bk.forEach(m=>g+=S('circle',{class:'wp',cx:X(m.li),cy:Y(m.v),r:4.5,fill:`var(--s${m.k+1})`,stroke:'var(--surface)','stroke-width':2,'data-t':`<b>${m.n.replace('backbone.','').replace('.weight','')}</b><br>relative change <b>${f(m.v,2)}%</b>`}));
+ $('c_w').innerHTML=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Relative weight change by layer'},g);$('c_w').querySelectorAll('.wp').forEach(r=>{r.onmousemove=e=>showTip(e,r.dataset.t);r.onmouseleave=hideTip});
+ const nm=['Mamba input projection','Attention q/k/v/o projections','Shared-expert MLP'],rows=nm.map((x,k)=>{const a=bk.filter(m=>m.k===k).map(m=>m.v);return [x,a.length,a.reduce((p,c)=>p+c,0)/a.length,Math.max(...a)]});
+ $('t_w').innerHTML=`<table><tr><th>Module type</th><th class="n">Matrices</th><th class="n">Mean relative change</th><th class="n">Largest</th></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${f(r[2],2)}%</td><td class="n">${f(r[3],2)}%</td></tr>`).join('')}</table>`;
+ const mt=M.filter(m=>m.mt);$('w_note').textContent=`The chart shows the ${bk.length} matrices of the main network. The other ${mt.length} belong to the checkpoint's multi-token-prediction layers; their adapter tensors ${mt.every(m=>m.v===0)?'are all zero, so those layers were not changed':'changed by up to '+f(Math.max(...mt.map(m=>m.v)),2)+'%'}. Hover a point for the matrix name.`}
+
+/* ---------- training cost ---------- */
+function cost(){const gh=4*TS.seconds/3600,stepH=ST.reduce((a,x)=>a+x['Total step time'],0)/3600;
+ const R=[['NeMo RL (GRPO) + LoRA, 60 steps, tool-use agent task','Nemotron-3.5-Lightning-30B-A3B',`4 × ${f(TS.seconds/3600)} h`,gh,`${pct(b.accuracy)} → ${pct(t.accuracy)}`,`${f(b.mean_completion_tokens,0)} → ${f(t.mean_completion_tokens,0)}`,'SGLang agent benchmark',0]];
+ const max=Math.max(...R.map(r=>r[3]));
+ $('t_cost').innerHTML=`<table><tr><th>Method</th><th>Model</th><th class="n">GPUs × hours</th><th>GPU-hours</th><th class="n">Accuracy before → after</th><th class="n">Tokens before → after</th><th>Scored with</th></tr>${R.map(r=>`<tr class="${r[7]?'':'this'}"><td>${r[0]}${r[7]?' <span class="badge warnb">different task</span>':''}</td><td>${r[1]}</td><td class="n">${r[2]}</td><td><span class="gh" style="width:${Math.max(3,150*r[3]/max)}px"></span>${r[7]?'≈ ':''}${f(r[3],r[3]<30?1:0)}</td><td class="n">${r[4]}</td><td class="n">${r[5]}</td><td>${r[6]}</td></tr>`).join('')}</table>`;
+ $('cost_note').textContent=`This run's ${f(gh,1)} GPU-hours are the elapsed time of its three jobs on 4 GPUs, including about 12 minutes of start-up per job; the 60 steps themselves took ${f(stepH,2)} hours (${f(4*stepH,1)} GPU-hours). It used ${f(TS.totals.gpu_energy_kwh)} kWh of GPU energy.`}
+
+/* ---------- telemetry playback ---------- */
+let tCh=[],tChG=[],tI=0,tTimer=null,tDefs=[],tMeta=null;
+function telAnim(){const ts=D.tel_ts,x=ts.map(r=>+r.seconds/60),num=(k,d=1)=>ts.map(r=>r[k]===''?null:+r[k]/d);
+ const starts=D.jobs.filter(j=>j[2]==='start').map(j=>({t:+j[1],job:j[0],host:j[4]})),u=num('gpu_util_mean_pct');
+ const bands=starts.map(s=>{const a=Math.max(0,ts.findIndex(r=>+r.unix_time>=s.t-15));let e=a;while(e<ts.length-1&&(u[e]??0)<5)e++;return [a,e]});
+ tMeta={ts,starts,bands};
+ tDefs=[['GPU utilisation','%',u,'--s1',0,0,100],['GPU power per GPU','W',num('gpu_power_total_w',12),'--s2',0],['GPU memory per GPU','GiB',num('gpu_mem_used_mean_mib',1024),'--s3',0,0],['CPU utilisation','%',num('cpu_util_mean_pct'),'--s4',1,0],
+  ['Host memory','GiB',num('host_mem_used_mean_mib',1024),'--s5',0,0],['RoCE traffic','MiB/s',num('roce_mib_per_s'),'--s1',0,0]];
+ $('tread').innerHTML=tDefs.map((d,i)=>`<div class="tile"><div class="k">${d[0]}</div><div class="v" style="font-size:22px" id="tv${i}"></div></div>`).join('');
+ $('tanim').innerHTML=tDefs.map((d,i)=>`<div><h3>${d[0]} (${d[1]})</h3><div id="ta${i}"></div></div>`).join('');
+ tCh=tDefs.map((d,i)=>lineChart($('ta'+i),{x,series:[{n:d[0],v:d[2],c:`var(${d[3]})`}],fmt:v=>f(v,d[4])+' '+d[1],min:d[5],max:d[6],h:140,bands,xfmt:v=>f(v,0)+' min',label:d[0]}));
+ const G=D.x.gpu_ts,gd=[['Utilisation','%','util',0,0,100],['Power','W','power',0],['Memory used','GiB','mem',0,0],['Temperature','°C','temp',1]];
+ $('tgpu').innerHTML=gd.map((d,i)=>`<div><h3>${d[0]} (${d[1]})</h3><div id="tg${i}"></div></div>`).join('');
+ tChG=gd.map((d,i)=>lineChart($('tg'+i),{x,series:[0,1,2,3].map(g=>({n:'GPU '+g,v:G[d[2]][g],c:`var(--s${g+1})`})),fmt:v=>f(v,d[3])+' '+d[1],min:d[4],max:d[5],h:150,bands,xfmt:v=>f(v,0)+' min',label:d[0]+' per GPU'}));
+ $('tscrub').max=ts.length-1;telSet(tI)}
+function telSet(i){const {ts,starts,bands}=tMeta;tI=Math.max(0,Math.min(ts.length-1,i));$('tscrub').value=tI;const now=+ts[tI].unix_time;
+ tCh.forEach(c=>c.reveal(tI));tChG.forEach(c=>c.reveal(tI));tDefs.forEach((d,k)=>$('tv'+k).textContent=d[2][tI]==null?'n/a':f(d[2][tI],d[4])+' '+d[1]);
+ const j=starts.filter(s=>s.t<=now+15).pop()||starts[0],ji=starts.indexOf(j),up=bands.some(b=>tI>=b[0]&&tI<b[1]),done=Math.min(60,BT.filter(bb=>bb.t<=now).length);
+ $('tinfo').innerHTML=`minute <b>${f(+ts[tI].seconds/60,0)}</b> of ${f(+ts[ts.length-1].seconds/60,0)} · job ${ji+1} of ${starts.length} on <b>${j.host}</b> · ${up?'<b>starting up</b> (loading model, engines)':`<b>training</b>, about ${done} of 60 steps of rollouts done`}`}
+function telStop(){clearInterval(tTimer);tTimer=null;$('tplay').textContent='Play';$('tplay').classList.remove('on')}
+function telGo(){if(tI>=tMeta.ts.length-1)telSet(0);tTimer=setInterval(()=>{if(tI>=tMeta.ts.length-1){telStop();return}telSet(tI+1)},+$('tspeed').value);$('tplay').textContent='Pause';$('tplay').classList.add('on')}
+$('tplay').onclick=()=>{if(tTimer)telStop();else telGo()};$('tspeed').onchange=()=>{if(tTimer){telStop();telGo()}};$('tscrub').oninput=e=>telSet(+e.target.value);
+
+/* ---------- telemetry ---------- */
+function telemetry(){const ts=D.tel_ts,x=ts.map(r=>+r.seconds/60),num=k=>ts.map(r=>r[k]===''?null:+r[k]);
+ const starts=D.jobs.filter(j=>j[2]==='start').map(j=>+j[1]),t0=+ts[0].unix_time,bands=starts.map(s=>{const a=ts.findIndex(r=>+r.unix_time>=s-15),u=num('gpu_util_mean_pct');let e=a;while(e<ts.length-1&&(u[e]??0)<5)e++;return [Math.max(0,a),e]});
+ const defs=[['GPU utilisation, mean of the 4 active GPUs (%)',num('gpu_util_mean_pct'),'--s1',v=>f(v,0)+'%',0,100],['GPU power, mean per GPU (W)',num('gpu_power_total_w').map(v=>v==null?null:v/12),'--s2',v=>f(v,0)+' W'],
+  ['GPU memory used, mean per GPU (GiB)',num('gpu_mem_used_mean_mib').map(v=>v==null?null:v/1024),'--s3',v=>f(v,0)+' GiB',0],['CPU utilisation, all 352 threads (%)',num('cpu_util_mean_pct'),'--s4',v=>f(v,1)+'%',0],
+  ['Host memory used (GiB)',num('host_mem_used_mean_mib').map(v=>v==null?null:v/1024),'--s5',v=>f(v,0)+' GiB',0],['RoCE traffic (MiB/s)',num('roce_mib_per_s'),'--s1',v=>f(v,0),0],
+  ['NVLink counter rate (MiB/s, units not verified)',num('nvlink_mib_per_s'),'--s2',v=>f(v,0),0],['Ethernet traffic (MiB/s)',num('net_mib_per_s'),'--s3',v=>f(v,2),0]];
+ $('tel').innerHTML=defs.map((d,i)=>`<div><h3>${d[0]}</h3><div id="tl${i}"></div></div>`).join('');
+ defs.forEach((d,i)=>lineChart($('tl'+i),{x,series:[{n:d[0].split(',')[0].split(' (')[0],v:d[1],c:`var(${d[2]})`}],fmt:d[3],min:d[4],max:d[5],h:150,bands,xfmt:v=>f(v,0)+' min',xname:'',label:d[0]}));
+ const rows=[];Object.entries(TS.nodes).forEach(([h,n])=>Object.entries(n.gpus).forEach(([g,v])=>rows.push([h,g,f(v.util_pct.mean,1)+'%',f(v.mem_used_mib.max/1024,0)+' GiB',f(v.power_w.mean,0)+' W',f(v.power_w.max,0)+' W',f(v.temp_c.max,0)+' °C',f(v.energy_kwh,3)+' kWh'])));
+ $('t_gpu').innerHTML=`<table><tr><th>Node (job)</th><th>GPU</th><th class="n">Mean utilisation</th><th class="n">Peak memory</th><th class="n">Mean power</th><th class="n">Peak power</th><th class="n">Peak temperature</th><th class="n">Energy</th></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td>${r.slice(2).map(c=>`<td class="n">${c}</td>`).join('')}</tr>`).join('')}</table>`;
+ const M=[['GPU (per GPU)','utilisation, memory-controller utilisation, memory used and total, power, temperature','nvidia-smi'],['NVLink (per GPU, 36 links)','data transmitted and received, rates','nvidia-smi nvlink'],['CPU','utilisation over all threads, load average','/proc/stat'],['Host memory','total, used, available, page cache','/proc/meminfo'],['Ethernet (54 interfaces)','bytes received and transmitted, rates','/sys/class/net'],['RoCE (108 ports)','bytes received and transmitted, rates, port state','/sys/class/infiniband'],['GPU processes','process, GPU memory','nvidia-smi'],['Training, per step','reward, loss, generation length, KL error, time per phase, throughput','NeMo RL → W&B'],['Training, per episode','task, answer, correct, reward, tool calls, tool errors, output tokens','environment log'],['Benchmark, per episode','answer, tool calls with arguments, errors, tokens, turns, seconds','evaluation client'],['Not collected','CPU and whole-node power, per-core CPU, disk and Lustre I/O, NCCL counters as such','']];
+ $('t_metrics').innerHTML=`<table><tr><th>Area</th><th>Metrics</th><th>Source</th></tr>${M.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table>`}
+
+/* ---------- dataset ---------- */
+function dataset(){const d=D.dataset,it=[['Question rows read',d.question_rows],['Unusable (wides, no-balls, rain-revised)',d.rows_unusable],['Scorebook entries after cleaning',d.deliveries_clean],['Matches',d.matches],['Tasks generated and validated',d.tasks_valid],['Reference traces that disagreed with gold',d.trace_mismatch],['Training tasks',d.tasks_train],['Benchmark tasks',d.tasks_benchmark]];
+ $('ds').innerHTML=it.map(x=>`<div class="tile"><div class="v" style="font-size:21px">${f(x[1],0)}</div><div class="k">${x[0]}</div></div>`).join('');
+ const by=d.tasks_by_split_and_type;$('t_ds').innerHTML=`<table><tr><th>Task type</th><th class="n">Train</th><th class="n">Test</th><th class="n">Benchmark</th></tr>${Object.keys(by.train).map(q=>`<tr><td>${q}</td><td class="n">${f(by.train[q],0)}</td><td class="n">${f(by.test[q],0)}</td><td class="n">${f(by.benchmark[q],0)}</td></tr>`).join('')}</table>`}
+
+function stepsTable(){$('t_steps').innerHTML=`<table><tr><th class="n">Step</th><th>Job</th><th class="n">Reward</th><th class="n">Tokens</th><th class="n">Step s</th><th class="n">Rollouts s</th><th class="n">Log-probs s</th><th class="n">Update s</th><th class="n">Sync s</th></tr>${ST.map(s=>`<tr><td class="n">${s.step}</td><td>${s.job}</td><td class="n">${f(s['Avg Reward'],4)}</td><td class="n">${f(s['Mean Generation Length'],0)}</td><td class="n">${f(s['Total step time'],1)}</td>${PK.map(p=>`<td class="n">${f(s[p[0]]||0,1)}</td>`).join('')}</tr>`).join('')}</table>`}
+
+function insights(){const s1=ST[0],sl=ST[59],d=D.eval.drop,sum=k=>ST.reduce((a,s)=>a+(s[k]||0),0),tot=sum('Total step time');
+ const I=[['The adapter fixed a specific misunderstanding.',`The base model often read "6.5 overs" as 6.5 decimal overs instead of 6 overs and 5 balls. <i>projection</i> went from ${pct(b.by_type.projection.accuracy)} to ${pct(t.by_type.projection.accuracy)} and <i>required_rate</i> from ${pct(b.by_type.required_rate.accuracy)} to ${pct(t.by_type.required_rate.accuracy)}.`],
+ ['Most of the learning happened in the first 12 steps.',`Average reward rose from ${f(s1['Avg Reward'],2)} at step 1 to above 0.97 by step 11. After that the reward was flat and the model mainly got shorter: ${f(s1['Mean Generation Length'],0)} tokens per episode at step 1, ${f(sl['Mean Generation Length'],0)} at step 60.`],
+ ['Shorter episodes made training itself faster.',`Step time fell from ${f(ST[1]['Total step time'],0)} s at step 2 to ${f(sl['Total step time'],0)} s at step 60. Step 1 took ${f(s1['Total step time'],0)} s, of which ${f(s1['policy_and_reference_logprobs'],0)} s was the first log-probability pass (one-time compilation and warm-up).`],
+ ['The model learned to use fewer tool calls, and that cost a little accuracy on one type.',`Tool calls per episode went from ${f(b.mean_tool_calls)} to ${f(t.mean_tool_calls)}. On <i>milestone</i> the adapter averages ${f(t.by_type.milestone.mean_tool_calls)} calls against 3 in the reference (it skips <i>calculate</i>) and scores ${pct(t.by_type.milestone.accuracy)} against ${pct(b.by_type.milestone.accuracy)} for the base model. It is the only type below the base model.`],
+ ['How the evaluation client handles reasoning changes the result.',`With earlier reasoning dropped from the conversation history the adapter scores ${pct(d.tuned.accuracy)} and ${pct(d.tuned.empty_final_rate)} of episodes end in an empty visible reply; with reasoning replayed, as in training, it scores ${pct(t.accuracy)} with none. The base model is ${pct(d.base.accuracy)} and ${pct(b.accuracy)}. The two settings were measured on the same 600 tasks in separate runs.`],
+ ['GPUs were busy about a quarter of the time.',`Mean GPU utilisation over the three jobs was ${f(TS.totals.gpu_util_pct.mean,1)}%. Of ${f(tot/60,0)} minutes of step time, rollouts took ${f(100*sum('generation')/tot,0)}%, the LoRA update ${f(100*sum('policy_training')/tot,0)}%, log-probabilities ${f(100*sum('policy_and_reference_logprobs')/tot,0)}% and the weight sync ${f(100*sum('prepare_for_generation/total')/tot,0)}%. Each job also spent about 12 minutes starting up before its first step.`],
+ ['Splitting the run into 40-minute jobs is what got it started.',`Jobs with a 90-minute limit and the 4-node job were estimated to wait 10 hours or more; 40-minute single-node jobs started within seconds. The run finished in three such jobs, resuming from checkpoints saved every 2 steps.`],
+ ['Energy.',`Training used ${f(TS.totals.gpu_energy_kwh)} kWh of GPU energy. In serving, energy per correct answer fell from ${f(b.mwh_per_correct_answer,1)} to ${f(t.mwh_per_correct_answer,1)} mWh, mostly because episodes are shorter.`],
+ ['Caveat: dataset.',`This run trained on the first dataset upload, in which ${f(100*1786/95788,1)}% of training tasks were ambiguous (two matches between the same teams on the same day). The benchmark shown here is from the corrected dataset.`],
+ ['Caveat: NVLink numbers.',`The NVLink counters sum to about ${f(TS.totals.nvlink_gib_tx_plus_rx,0)} GiB for the run. The counter units and whether they include other traffic on the shared NVLink switch were not verified, so read the NVLink chart as activity over time, not as volume.`],
+ ['Caveat: scope.',`One training run, one seed, and a benchmark drawn from the same task templates as training (on other matches). The result shows the adapter is better at this task; it says little about other tools or domains.`]];
+ $('ins').innerHTML=I.map(x=>`<li><b>${x[0]}</b> ${x[1]}</li>`).join('')}
+
+function renderAll(){tiles();cmp();flow();loop();
+ chR=lineChart($('c_reward'),{x:ST.map(s=>s.step),series:[{n:'Reward',v:ST.map(s=>s['Avg Reward']),c:'var(--s1)'}],min:.8,max:1,fmt:v=>f(v,2),xname:'Step',xticks:[0,14,29,44,59],label:'Average reward per step'});
+ chL=lineChart($('c_len'),{x:ST.map(s=>s.step),series:[{n:'Tokens',v:ST.map(s=>s['Mean Generation Length']),c:'var(--s2)'}],min:0,fmt:v=>f(v,0),xname:'Step',xticks:[0,14,29,44,59],label:'Output tokens per episode'});
+ chLo=lineChart($('c_loss'),{x:ST.map(s=>s.step),series:[{n:'Loss',v:ST.map(s=>s.Loss??null),c:'var(--s3)'}],fmt:v=>f(v,1),xname:'Step',xticks:[0,14,29,44,59],label:'Training loss per step'});
+ chK=lineChart($('c_kl'),{x:ST.map(s=>s.step),series:[{n:'KL error',v:ST.map(s=>s['Generation KL Error']??null),c:'var(--s4)'}],min:0,fmt:v=>f(v,4),xname:'Step',xticks:[0,14,29,44,59],label:'Generation KL error per step'});
+ phCur=phaseChart();hCur=heat();stepsTable();setStep(cur);
+ if(!$('exsel').options.length){$('exsel').innerHTML=D.examples.map((e,i)=>`<option value="${i}">${e.qtype}: ${e.qid}</option>`).join('');$('exsel').onchange=showEx;$('replay').onclick=showEx}
+ showEx();bench();benchDetail();weights();cost();telAnim();telemetry();dataset();insights()}
+renderAll();
+</script>
+</body>
+</html>
