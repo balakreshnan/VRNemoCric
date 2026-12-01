@@ -12,6 +12,7 @@ here = Path(__file__).parent
 load = lambda n: json.loads((here / n).read_text(encoding="utf-8"))  # noqa: E731
 r1, r2 = load("run1_full.json"), load("run2_full.json")
 data = {"dataset": r1.pop("dataset"), "runs": {"r1": r1, "r2": r2}, "r2": load("run2_data.json")}
+data["ed"] = load("eval_detail.json")   # detailed evaluation: base against the retrained adapter
 r2.pop("dataset", None)
 blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
 html = (here / "template.html").read_text(encoding="utf-8")

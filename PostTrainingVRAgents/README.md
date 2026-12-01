@@ -118,3 +118,18 @@ The first-run column is from a separate benchmark run (`-v3`); the base model sc
 98.75% for the retrain against 99.58% for the base model in the same run.
 
 An interactive report on the first run is in `report/run1_report.html` (built by `report/build.py`).
+
+## Detailed evaluation (`cluster/eval_detail/`)
+
+A separate job that scores one model on three suites with ground truth: the cricket benchmark (with reference tool
+calls), a synthetic warehouse tool domain the model never trained on, and 40 safety and cyber prompts. Tool and agent
+metrics are computed by code; fluency, coherence, groundedness, intent resolution, satisfaction and refusal are scored
+by a judge model (Qwen3.8-27B served by SGLang on a second GPU).
+
+| Step | Command (after `source ~/agentic-vr/env.sh`) |
+|---|---|
+| One model | `OUT_NAME=<name> TAG=<label> MODEL=<model folder> sbatch -p batch,backfill -o $AG_LOGS/%x-%j.out --export=ALL ~/agentic-vr/eval_detail/eval_detail.sbatch` |
+| Side by side | `python3 ~/agentic-vr/eval_detail/compare.py $AG_DIR/eval_detail/<name> base tuned` |
+
+Results of 1 December 2026 are in `eval_detail_results/` (`comparison.md`, and `safety_rerun.md` for the safety suite,
+which replaces the safety section of the first file).
