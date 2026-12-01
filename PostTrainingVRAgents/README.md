@@ -99,3 +99,22 @@ Notes:
 
 Published: dataset `Balab2021/CricketData-T20-Agentic-ToolUse`, adapter
 `Balab2021/Nemotron-3.5-Lightning-30B-A3B-Cricket-Agentic-NeMo-RL` (adapter weights only).
+
+## Retrain on the corrected dataset (run `agentic-nemorl-v2-1201`, 2026-12-01)
+
+Same recipe and seed as the first run, trained on the second dataset upload (94,002 training tasks, no same-day
+double-headers). Three chained 40-minute jobs, 4.11 kWh of GPU energy. This adapter replaced the first one on Hugging
+Face. Benchmark `eval/agentic-nemorl-v2-1201` (same 600 tasks x 4 episodes, reasoning replayed):
+
+| | Base | Tuned (retrain) | Tuned (first run) |
+|---|---|---|---|
+| Accuracy | 93.04% | 99.71% | 99.46% |
+| Tasks solved in at least 1 of 4 episodes | 98.17% | 100% | 100% |
+| Tool calls per episode | 3.31 | 2.61 | 2.81 |
+| Output tokens per episode | 851 | 269 | 307 |
+| Serving-GPU energy per correct answer | 67.6 mWh | 26.2 mWh | 29.2 mWh |
+
+The first-run column is from a separate benchmark run (`-v3`); the base model scored 93.17% there. `milestone` is
+98.75% for the retrain against 99.58% for the base model in the same run.
+
+An interactive report on the first run is in `report/run1_report.html` (built by `report/build.py`).

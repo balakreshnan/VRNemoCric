@@ -91,14 +91,13 @@ turns). Both models served by SGLang on one Vera Rubin GPU; the adapter was merg
 
 **Send the reasoning of earlier turns back with the conversation.** The numbers above are from a client that returns
 each assistant turn with its `reasoning_content`, as the training environment did. A client that drops earlier
-reasoning from the history gets worse results from the adapter: on the same benchmark, 96.33% accuracy, with 2.29% of
-episodes ending in an empty visible reply (the adapter then writes `Final answer: N` without closing its reasoning
-block, and the reasoning parser returns the whole reply as reasoning). The base model is not affected in that way
-(94.33% without replay, {pct(b['accuracy'])} with it). An earlier version of this card attributed the empty replies to
-the training reward; that was wrong.
+reasoning from the history gets worse results. That was measured on the first version of this adapter (96.33% with
+reasoning dropped against 99.46% with it replayed, and 2.29% of episodes ending in an empty visible reply); it has not
+been re-measured for this version.
 
-The adapter was trained on the first upload of the dataset, in which 1.9% of training tasks were ambiguous (same-day
-double-headers). Those tasks have since been removed; the benchmark above is the corrected one.
+**Version.** This is the second version of the adapter, trained on the corrected dataset (second upload, without the
+ambiguous same-day double-header tasks) with the same recipe and seed. The first version, trained on the first dataset
+upload, scored 99.46% on this benchmark and was replaced by this one on 1 December 2026.
 
 These numbers are for one training run and one benchmark from the same distribution as the training tasks (other
 matches). They do not show how the adapter behaves on other tools or domains.

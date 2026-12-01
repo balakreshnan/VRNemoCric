@@ -34,6 +34,7 @@ button.on{background:var(--t1);color:var(--surface)}button:focus-visible,select:
 input[type=range]{flex:1;min-width:160px;accent-color:var(--s1)}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--grid)}th{color:var(--t2);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .tw{overflow-x:auto}
+.runbar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;margin:14px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.runbar .sub{margin-left:4px}
 details{margin-top:8px}summary{cursor:pointer;color:var(--t2);font-size:13px}
 .node{cursor:pointer}.node rect{fill:var(--surface);stroke:var(--line);stroke-width:1.5;rx:8}.node.sel rect{stroke:var(--s1);stroke-width:2.5;fill:var(--hl)}.node text{fill:var(--t1);font-size:12px;font-weight:600}.node text.s{fill:var(--t3);font-weight:400;font-size:10.5px}
 .edge{fill:none;stroke:var(--line);stroke-width:1.5}.dot{fill:var(--s1)}.dot.o{fill:var(--s2)}.dot.g{fill:var(--s3)}
@@ -42,7 +43,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--t2);font-size:13px}
 .cmp{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:18px;align-items:center}@media(max-width:720px){.cmp{grid-template-columns:1fr}}
 .cmprow{display:grid;grid-template-columns:54px 1fr 110px;gap:10px;align-items:center;margin:9px 0}.cmprow .trk{background:var(--grid);border-radius:5px;height:18px;overflow:hidden}.cmprow .bar{height:100%;border-radius:5px;width:0;transition:width .7s cubic-bezier(.2,.7,.2,1)}
 .cmprow .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.cmprow .lab{color:var(--t2)}
-.badge.warnb{border-color:var(--warn);color:var(--warn)}.gh{display:inline-block;height:10px;border-radius:3px;background:var(--s1);vertical-align:middle;margin-right:8px}tr.this td{background:var(--hl);font-weight:600}#t_cost td.n,#t_cost th.n,#t_cost td:nth-child(4){white-space:nowrap}#t_cost table{min-width:860px}
+.badge.warnb{border-color:var(--warn);color:var(--warn)}.gh{display:inline-block;height:10px;border-radius:3px;background:var(--s1);vertical-align:middle;margin-right:8px}tr.this td{font-weight:600}#t_cost td.n,#t_cost th.n,#t_cost td:nth-child(4){white-space:nowrap}#t_cost table{min-width:860px}
 @keyframes rowin{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
 #t_stack tr.rin{opacity:0;animation:rowin .45s ease-out forwards}#t_stack tr.rin .badge.nv{display:inline-block;animation:pop .5s ease-out backwards}
 @media (prefers-reduced-motion:reduce){#t_stack tr.rin{opacity:1;animation:none}#t_stack tr.rin .badge.nv{animation:none}}
@@ -56,9 +57,10 @@ ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max
 </head>
 <body>
 <main>
-<div class="controls" style="justify-content:space-between"><span class="sub">Run <b>agentic-nemorl-1n-1201</b> · Rhea (Vera Rubin) · 1 December 2026</span><button id="theme" aria-label="Switch between light and dark theme">Theme</button></div>
+<div class="controls" style="justify-content:space-between"><span class="sub">Runs <b>agentic-nemorl-1n-1201</b> and <b>agentic-nemorl-v2-1201</b> · Rhea (Vera Rubin) · 1 December 2026</span><button id="theme" aria-label="Switch between light and dark theme">Theme</button></div>
 <h1>Post-training Nemotron 3.5 Lightning for a tool-use task</h1>
-<p>NeMo RL trained a LoRA adapter with reinforcement learning on a cricket scorebook agent task. On 600 held-out tasks the adapter raised accuracy from 93.2% to 99.5% and cut output tokens by 65%. This page covers the first training run; a retrain on the corrected dataset was still in progress when it was written.</p>
+<p>NeMo RL trained a LoRA adapter with reinforcement learning on a cricket scorebook agent task. <span id="intro_n"></span> The first run trained on the first dataset upload; a retrain with the same recipe on the corrected dataset produced the adapter that is now published. Use the switch below to see either run in every detailed section; the two are compared side by side under <a href="#retrain" style="color:var(--s1)">Retrain on the corrected dataset</a>.</p>
+<div class="runbar" role="group" aria-label="Run shown in the detailed sections"><span>Show details for</span><button id="run_r1" class="on" aria-pressed="true">First run</button><button id="run_r2" aria-pressed="false">Retrain (published adapter)</button><span class="sub" id="runinfo"></span></div>
 <div class="grid g4" id="tiles"></div>
 
 <h2>Before and after</h2>
@@ -66,6 +68,19 @@ ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max
 <div class="card"><div class="controls" id="cmp_btn" role="group" aria-label="Measure"></div>
 <div class="cmp"><div><h3 style="font-size:17px">Nemotron-3.5-Lightning-30B-A3B</h3><p class="sub" style="margin:2px 0">hybrid Mamba-Transformer, mixture of experts</p><p class="sub" style="margin:2px 0">NeMo RL (GRPO) + LoRA rank 32, 60 steps, token cost 0.1, extra-call cost 0.1</p></div>
 <div id="cmp_bars"></div></div><p class="sub" id="cmp_note"></p></div>
+
+<h2 id="retrain">Retrain on the corrected dataset</h2>
+<p>The same recipe and seed were run again on the second dataset upload, which no longer has the ambiguous same-day double-header tasks. The retrained adapter replaced the first one on Hugging Face.</p>
+<div class="card">
+<div class="grid g4" id="r2tiles"></div>
+<div class="legend" style="margin-top:12px"><span><i style="background:var(--s1)"></i>First run</span><span><i style="background:var(--s2)"></i>Retrain</span></div>
+<div class="grid g2">
+<div><h3>Average reward per step</h3><div id="r2_reward"></div></div>
+<div><h3>Output tokens per episode</h3><div id="r2_len"></div></div>
+<div><h3>Step time (seconds)</h3><div id="r2_time"></div></div>
+<div><h3>Benchmark accuracy by task type</h3><p class="sub">Each adapter against the base model measured in the same benchmark job.</p><div id="r2_bars"></div></div>
+</div>
+<div class="tw" id="r2_tab" style="margin-top:10px"></div><p class="sub" id="r2_note"></p></div>
 
 <h2>End-to-end flow</h2>
 <p>Select a stage to see what ran there. Moving dots show the direction of data: blue for datasets and tasks, orange for model weights, green for measurements.</p>
@@ -100,7 +115,7 @@ ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max
 </div>
 
 <h2>Episodes: base model and adapter on the same task</h2>
-<p>Three benchmark tasks where the base model answered wrongly and the adapter answered correctly, replayed call by call.</p>
+<p>Up to three benchmark tasks where the base model answered wrongly and the selected run's adapter answered correctly, replayed call by call.</p>
 <div class="card"><div class="controls"><select id="exsel" aria-label="Example task"></select><button id="replay">Replay</button></div><p id="exq" style="color:var(--t1)"></p>
 <div class="grid g2"><div><h3>Base model</h3><div class="traj" id="tr_base"></div></div><div><h3>Base + adapter</h3><div class="traj" id="tr_tuned"></div></div></div></div>
 
@@ -132,7 +147,7 @@ ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max
 <div id="c_w"></div><div class="tw" id="t_w"></div><p class="sub" id="w_note"></p></div>
 
 <h2>Training cost</h2>
-<p>Compute used by this training run and what it bought on the benchmark.</p>
+<p>Compute used by the two training runs and what each bought on the benchmark.</p>
 <div class="card"><div class="tw" id="t_cost"></div><p class="sub" id="cost_note"></p></div>
 
 <h2>Telemetry playback, start to end</h2>
@@ -152,7 +167,7 @@ ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max
 <h3 style="margin-top:14px">What was collected</h3><div class="tw" id="t_metrics"></div></div>
 
 <h2>Dataset</h2>
-<p>Built with NeMo Curator from the cricket reasoning dataset. Counts below are for the corrected dataset now published. This run trained on the first upload, which had 95,788 training tasks including 1,786 ambiguous ones that were later removed.</p>
+<p id="ds_p"></p>
 <div class="card"><div class="grid g4" id="ds"></div><div class="tw" id="t_ds" style="margin-top:10px"></div></div>
 
 <h2>Insights and caveats</h2>
@@ -161,7 +176,7 @@ ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max
 <div class="tip" id="tip"></div>
 <script id="data" type="application/json">/*DATA*/</script>
 <script>
-const D=JSON.parse(document.getElementById('data').textContent);
+const D=JSON.parse(document.getElementById('data').textContent);let RUN='r1';Object.assign(D,D.runs.r1);
 const $=id=>document.getElementById(id),tip=$('tip');
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const f=(x,d=2)=>x==null||isNaN(x)?'n/a':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -192,9 +207,9 @@ function lineChart(el,o){const W=520,H=o.h||190,L=46,R=12,T=10,B=26,xs=o.x,n=xs.
  return {cursor(i){cur.setAttribute('x1',X(i));cur.setAttribute('x2',X(i));cur.setAttribute('opacity',1)},reveal(i){svg.querySelector('.clipr').setAttribute('width',Math.max(0,X(i)-L+1));this.cursor(i)}}}
 
 /* ---------- headline tiles ---------- */
-const EV=D.eval.replay,b=EV.base,t=EV.tuned,TS=D.tel_summary;
-function tiles(){const it=[['Benchmark accuracy',`${f(100*b.accuracy,1)}%<span class="arrow">→</span>${f(100*t.accuracy,1)}%`,'base → adapter, 2,400 episodes each'],
- ['Output tokens per episode',`${f(b.mean_completion_tokens,0)}<span class="arrow">→</span>${f(t.mean_completion_tokens,0)}`,'65% fewer'],
+let EV,b,t,TS;
+function tiles(){$('intro_n').textContent=`On 600 held-out tasks the ${RUN==='r1'?"first run’s":'retrained'} adapter raised accuracy from ${f(100*b.accuracy,1)}% to ${f(100*t.accuracy,1)}% and cut output tokens by ${f(100*(1-t.mean_completion_tokens/b.mean_completion_tokens),0)}%.`;const it=[['Benchmark accuracy',`${f(100*b.accuracy,1)}%<span class="arrow">→</span>${f(100*t.accuracy,1)}%`,'base → adapter, 2,400 episodes each'],
+ ['Output tokens per episode',`${f(b.mean_completion_tokens,0)}<span class="arrow">→</span>${f(t.mean_completion_tokens,0)}`,`${f(100*(1-t.mean_completion_tokens/b.mean_completion_tokens),0)}% fewer`],
  ['Tool calls per episode',`${f(b.mean_tool_calls)}<span class="arrow">→</span>${f(t.mean_tool_calls)}`,'reference solutions use 3.5'],
  ['Energy per correct answer',`${f(b.mwh_per_correct_answer,1)}<span class="arrow">→</span>${f(t.mwh_per_correct_answer,1)} mWh`,'serving GPU, SGLang'],
  ['Training',`60 steps`,`${f(60*256,0)} episodes, 3 chained 40-minute jobs`],
@@ -217,6 +232,35 @@ function cmp(){$('cmp_btn').innerHTML=CMP.map((c,i)=>`<button class="${i===cmpSe
  $('cmp_bars').innerHTML=[['Base',vb,'--s1'],['Tuned',vt,'--s2']].map(r=>`<div class="cmprow"><span class="lab">${r[0]}</span><div class="trk"><div class="bar" style="background:var(${r[2]})" data-w="${Math.max(0,100*r[1]/max)}"></div></div><span class="val">${c[2](r[1])}</span></div>`).join('');
  requestAnimationFrame(()=>requestAnimationFrame(()=>$('cmp_bars').querySelectorAll('.bar').forEach(e=>e.style.width=e.dataset.w+'%')));
  const ch=vb?100*(vt-vb)/vb:null;$('cmp_note').textContent=c[4]+(ch==null||!isFinite(ch)?'':` Change from base to tuned: ${ch>0?'+':''}${f(ch,1)}%.`)}
+
+/* ---------- retrain comparison ---------- */
+function retrain(){const R=D.r2,P=D.runs.r1,ST=P.steps,TS=P.tel_summary,e1=P.eval.replay,e2=R.eval,t1=e1.tuned,t2=e2.tuned,b1=e1.base,b2=e2.base,S2=R.steps,x=ST.map(s=>s.step);
+ const gh1=4*TS.seconds/3600,gh2=4*R.tel.seconds/3600;
+ $('r2tiles').innerHTML=[['Benchmark accuracy',`${f(100*b2.accuracy,1)}%<span class="arrow">→</span>${f(100*t2.accuracy,1)}%`,`first run ${f(100*b1.accuracy,1)}% → ${f(100*t1.accuracy,1)}%`],
+  ['Output tokens per episode',`${f(b2.mean_completion_tokens,0)}<span class="arrow">→</span>${f(t2.mean_completion_tokens,0)}`,`first run ${f(b1.mean_completion_tokens,0)} → ${f(t1.mean_completion_tokens,0)}`],
+  ['Tool calls per episode',`${f(b2.mean_tool_calls)}<span class="arrow">→</span>${f(t2.mean_tool_calls)}`,`first run ${f(b1.mean_tool_calls)} → ${f(t1.mean_tool_calls)}`],
+  ['Training GPU energy',`${f(R.tel.totals.gpu_energy_kwh)} kWh`,`first run ${f(TS.totals.gpu_energy_kwh)} kWh; ${f(gh2,1)} against ${f(gh1,1)} GPU-hours`]]
+  .map(v=>`<div class="tile"><div class="k">${v[0]}</div><div class="v" style="font-size:22px">${v[1]}</div><div class="d">${v[2]}</div></div>`).join('');
+ const two=(k,nm)=>[{n:'First run',v:ST.map(s=>s[k]??null),c:'var(--s1)'},{n:'Retrain',v:S2.map(s=>s[k]??null),c:'var(--s2)'}];
+ lineChart($('r2_reward'),{x,series:two('Avg Reward'),min:.8,max:1,fmt:v=>f(v,3),xname:'Step',xticks:[0,14,29,44,59],label:'Average reward per step, both runs'});
+ lineChart($('r2_len'),{x,series:two('Mean Generation Length'),min:0,fmt:v=>f(v,0),xname:'Step',xticks:[0,14,29,44,59],label:'Output tokens per episode, both runs'});
+ lineChart($('r2_time'),{x,series:two('Total step time'),min:0,fmt:v=>f(v,0)+' s',xname:'Step',xticks:[0,14,29,44,59],label:'Step time, both runs'});
+ const qs=Object.keys(t2.by_type).sort(),W=520,H=200,L=40,Rr=8,T=10,B=50,lo=.9,gw=(W-L-Rr)/qs.length,Y=v=>T+(H-T-B)*(1-(Math.max(lo,v)-lo)/(1-lo));let g='';
+ [.9,.925,.95,.975,1].forEach(v=>g+=S('line',{class:'gridl',x1:L,x2:W-Rr,y1:Y(v),y2:Y(v)})+S('text',{x:L-6,y:Y(v)+4,'text-anchor':'end'},f(v*100,1)+'%'));
+ qs.forEach((q,i)=>{const cx=L+i*gw+gw/2;[[t1.by_type[q].accuracy,'--s1','First run',-7],[t2.by_type[q].accuracy,'--s2','Retrain',7]].forEach(([v,c,nm,dx])=>{g+=S('line',{x1:cx+dx,x2:cx+dx,y1:Y(lo),y2:Y(v),stroke:`var(${c})`,'stroke-width':2})+S('circle',{class:'bb',cx:cx+dx,cy:Y(v),r:5,fill:`var(${c})`,stroke:'var(--surface)','stroke-width':2,'data-t':`<b>${q}</b><br>${nm}: <b>${pct(v)}</b><br>base in that job: ${pct((nm==='Retrain'?b2:b1).by_type[q].accuracy)}`})});
+  g+=`<text x="${cx}" y="${H-B+14}" text-anchor="end" transform="rotate(-35 ${cx} ${H-B+14})">${q.replace('_',' ')}</text>`});
+ $('r2_bars').innerHTML=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Adapter accuracy by task type, both runs; axis starts at 90%'},g)+'<p class="sub">Dots, not bars: the axis starts at 90% to separate values that are all close to 100%.</p>';
+ $('r2_bars').querySelectorAll('.bb').forEach(r=>{r.onmousemove=e=>showTip(e,r.dataset.t);r.onmouseleave=hideTip});
+ const row=(n,a,b,c,d)=>`<tr><td>${n}</td><td class="n">${a}</td><td class="n">${b}</td><td class="n">${c}</td><td class="n">${d}</td></tr>`;
+ $('r2_tab').innerHTML=`<table><tr><th>Measure</th><th class="n">Base (first run's job)</th><th class="n">First adapter</th><th class="n">Base (retrain's job)</th><th class="n">Retrained adapter</th></tr>`+
+  row('Accuracy',pct(b1.accuracy),pct(t1.accuracy),pct(b2.accuracy),pct(t2.accuracy))+row('Solved in at least 1 of 4 episodes',pct(b1.pass_at_k),pct(t1.pass_at_k),pct(b2.pass_at_k),pct(t2.pass_at_k))+
+  row('Tool calls per episode',f(b1.mean_tool_calls),f(t1.mean_tool_calls),f(b2.mean_tool_calls),f(t2.mean_tool_calls))+row('Output tokens per episode',f(b1.mean_completion_tokens,0),f(t1.mean_completion_tokens,0),f(b2.mean_completion_tokens,0),f(t2.mean_completion_tokens,0))+
+  row('Episodes ending in an empty visible reply',pct(b1.empty_final_rate),pct(t1.empty_final_rate),pct(b2.empty_final_rate),pct(t2.empty_final_rate))+
+  row('Energy per correct answer',f(b1.mwh_per_correct_answer,1)+' mWh',f(t1.mwh_per_correct_answer,1)+' mWh',f(b2.mwh_per_correct_answer,1)+' mWh',f(t2.mwh_per_correct_answer,1)+' mWh')+
+  row('milestone accuracy',pct(b1.by_type.milestone.accuracy),pct(t1.by_type.milestone.accuracy),pct(b2.by_type.milestone.accuracy),pct(t2.by_type.milestone.accuracy))+
+  row('Training tasks available','','95,788','',f(R.train_tasks,0))+row('Mean relative weight change','',f(100*P.merge.rel_change_mean,2)+'%','',f(100*R.merge.rel_change_mean,2)+'%')+'</table>';
+ const d=Math.round((t2.accuracy-t1.accuracy)*t2.episodes);
+ $('r2_note').textContent=`The two adapters were benchmarked in separate jobs on the same 600 tasks, each alongside the base model; the base model itself differs by ${f(100*Math.abs(b2.accuracy-b1.accuracy),2)} points between the two jobs, which is sampling variation. The adapters differ by ${f(100*(t2.accuracy-t1.accuracy),2)} points, or ${Math.abs(d)} of ${f(t2.episodes,0)} episodes, from one seed each, so this does not show that the retrain is more accurate. It is consistently shorter and uses fewer tool calls.`}
 
 /* ---------- flow diagram ---------- */
 const NODES=[
@@ -309,7 +353,7 @@ if(matchMedia('(prefers-reduced-motion:reduce)').matches){lRun=false;$('lplay').
 requestAnimationFrame(loopFrame);
 
 /* ---------- playback ---------- */
-const ST=D.steps,BT=D.batches,PK=[['generation','Rollouts','--s1'],['policy_and_reference_logprobs','Log-probs','--s2'],['policy_training','LoRA update','--s3'],['prepare_for_generation/total','Weight sync','--s4']];
+let ST,BT;const PK=[['generation','Rollouts','--s1'],['policy_and_reference_logprobs','Log-probs','--s2'],['policy_training','LoRA update','--s3'],['prepare_for_generation/total','Weight sync','--s4']];
 let cur=1,timer=null,sub=0,chR,chL,chLo,chK;
 function phaseChart(){const W=520,H=190,L=46,R=12,T=10,B=26,n=ST.length,bw=(W-L-R)/n,max=Math.max(...ST.map(s=>s['Total step time']));const Y=v=>T+(H-T-B)*(1-v/max);let g='';
  ticks(0,max).forEach(t=>g+=S('line',{class:'gridl',x1:L,x2:W-R,y1:Y(t),y2:Y(t)})+S('text',{x:L-6,y:Y(t)+4,'text-anchor':'end'},t));
@@ -352,7 +396,7 @@ function showEx(){exTimer.forEach(clearTimeout);exTimer=[];const e=D.examples[+$
 
 /* ---------- benchmark ---------- */
 let mode='replay';
-function bench(){const E=D.eval[mode],bs=E.base,tu=E.tuned,qs=Object.keys(bs.by_type).sort(),W=1060,H=230,L=46,T=12,B=44,gw=(W-L-10)/(qs.length+1),lo=0;const Y=v=>T+(H-T-B)*(1-(Math.max(lo,v)-lo)/(1-lo));let g='';
+function bench(){const E=D.eval[mode]||D.eval.replay,bs=E.base,tu=E.tuned,qs=Object.keys(bs.by_type).sort(),W=1060,H=230,L=46,T=12,B=44,gw=(W-L-10)/(qs.length+1),lo=0;const Y=v=>T+(H-T-B)*(1-(Math.max(lo,v)-lo)/(1-lo));let g='';
  [0,.25,.5,.75,1].forEach(v=>g+=S('line',{class:'gridl',x1:L,x2:W-10,y1:Y(v),y2:Y(v)})+S('text',{x:L-6,y:Y(v)+4,'text-anchor':'end'},v*100+'%'));
  const groups=[['all tasks',bs.accuracy,tu.accuracy]].concat(qs.map(q=>[q,bs.by_type[q].accuracy,tu.by_type[q].accuracy]));
  groups.forEach((gr,i)=>{const x=L+i*gw+gw*.14,bw=gw*.34;[[gr[1],'--s1','Base'],[gr[2],'--s2','Adapter']].forEach(([v,c,nm],j)=>{g+=S('rect',{class:'bb',x:x+j*(bw+2),y:Y(v),width:bw,height:H-B-Y(v),rx:4,fill:`var(${c})`,'data-t':`<b>${gr[0]}</b><br>${nm}: <b>${pct(v)}</b>`})});
@@ -393,11 +437,12 @@ function weights(){const M=D.x.merge_tensors.map(([n,v])=>{const mt=n.startsWith
  const mt=M.filter(m=>m.mt);$('w_note').textContent=`The chart shows the ${bk.length} matrices of the main network. The other ${mt.length} belong to the checkpoint's multi-token-prediction layers; their adapter tensors ${mt.every(m=>m.v===0)?'are all zero, so those layers were not changed':'changed by up to '+f(Math.max(...mt.map(m=>m.v)),2)+'%'}. Hover a point for the matrix name.`}
 
 /* ---------- training cost ---------- */
-function cost(){const gh=4*TS.seconds/3600,stepH=ST.reduce((a,x)=>a+x['Total step time'],0)/3600;
- const R=[['NeMo RL (GRPO) + LoRA, 60 steps, tool-use agent task','Nemotron-3.5-Lightning-30B-A3B',`4 × ${f(TS.seconds/3600)} h`,gh,`${pct(b.accuracy)} → ${pct(t.accuracy)}`,`${f(b.mean_completion_tokens,0)} → ${f(t.mean_completion_tokens,0)}`,'SGLang agent benchmark',0]];
+function cost(){const P=D.runs.r1,ST=P.steps,TS=P.tel_summary,b=P.eval.replay.base,t=P.eval.replay.tuned,gh=4*TS.seconds/3600,stepH=ST.reduce((a,x)=>a+x['Total step time'],0)/3600;
+ const R=[['First run: NeMo RL (GRPO) + LoRA, 60 steps, tool-use agent task','Nemotron-3.5-Lightning-30B-A3B',`4 × ${f(TS.seconds/3600)} h`,gh,`${pct(b.accuracy)} → ${pct(t.accuracy)}`,`${f(b.mean_completion_tokens,0)} → ${f(t.mean_completion_tokens,0)}`,'SGLang agent benchmark',0],
+ ['Retrain on the corrected dataset, same recipe','Nemotron-3.5-Lightning-30B-A3B',`4 × ${f(D.r2.tel.seconds/3600)} h`,4*D.r2.tel.seconds/3600,`${pct(D.r2.eval.base.accuracy)} → ${pct(D.r2.eval.tuned.accuracy)}`,`${f(D.r2.eval.base.mean_completion_tokens,0)} → ${f(D.r2.eval.tuned.mean_completion_tokens,0)}`,'SGLang agent benchmark',0]];
  const max=Math.max(...R.map(r=>r[3]));
  $('t_cost').innerHTML=`<table><tr><th>Method</th><th>Model</th><th class="n">GPUs × hours</th><th>GPU-hours</th><th class="n">Accuracy before → after</th><th class="n">Tokens before → after</th><th>Scored with</th></tr>${R.map(r=>`<tr class="${r[7]?'':'this'}"><td>${r[0]}${r[7]?' <span class="badge warnb">different task</span>':''}</td><td>${r[1]}</td><td class="n">${r[2]}</td><td><span class="gh" style="width:${Math.max(3,150*r[3]/max)}px"></span>${r[7]?'≈ ':''}${f(r[3],r[3]<30?1:0)}</td><td class="n">${r[4]}</td><td class="n">${r[5]}</td><td>${r[6]}</td></tr>`).join('')}</table>`;
- $('cost_note').textContent=`This run's ${f(gh,1)} GPU-hours are the elapsed time of its three jobs on 4 GPUs, including about 12 minutes of start-up per job; the 60 steps themselves took ${f(stepH,2)} hours (${f(4*stepH,1)} GPU-hours). It used ${f(TS.totals.gpu_energy_kwh)} kWh of GPU energy.`}
+ $('cost_note').textContent=`The first run's ${f(gh,1)} GPU-hours are the elapsed time of its three jobs on 4 GPUs, including about 12 minutes of start-up per job; the 60 steps themselves took ${f(stepH,2)} hours (${f(4*stepH,1)} GPU-hours). It used ${f(TS.totals.gpu_energy_kwh)} kWh of GPU energy; the retrain used ${f(D.r2.tel.totals.gpu_energy_kwh)} kWh.`}
 
 /* ---------- telemetry playback ---------- */
 let tCh=[],tChG=[],tI=0,tTimer=null,tDefs=[],tMeta=null;
@@ -437,35 +482,43 @@ function telemetry(){const ts=D.tel_ts,x=ts.map(r=>+r.seconds/60),num=k=>ts.map(
  $('t_metrics').innerHTML=`<table><tr><th>Area</th><th>Metrics</th><th>Source</th></tr>${M.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table>`}
 
 /* ---------- dataset ---------- */
-function dataset(){const d=D.dataset,it=[['Question rows read',d.question_rows],['Unusable (wides, no-balls, rain-revised)',d.rows_unusable],['Scorebook entries after cleaning',d.deliveries_clean],['Matches',d.matches],['Tasks generated and validated',d.tasks_valid],['Reference traces that disagreed with gold',d.trace_mismatch],['Training tasks',d.tasks_train],['Benchmark tasks',d.tasks_benchmark]];
+function dataset(){$('ds_p').textContent='Built with NeMo Curator from the cricket reasoning dataset. Counts below are for the corrected dataset now published. '+(RUN==='r1'?'The first run trained on the first upload, which had 95,788 training tasks including 1,786 ambiguous ones that were later removed.':'The retrain trained on this dataset.');const d=D.dataset,it=[['Question rows read',d.question_rows],['Unusable (wides, no-balls, rain-revised)',d.rows_unusable],['Scorebook entries after cleaning',d.deliveries_clean],['Matches',d.matches],['Tasks generated and validated',d.tasks_valid],['Reference traces that disagreed with gold',d.trace_mismatch],['Training tasks',d.tasks_train],['Benchmark tasks',d.tasks_benchmark]];
  $('ds').innerHTML=it.map(x=>`<div class="tile"><div class="v" style="font-size:21px">${f(x[1],0)}</div><div class="k">${x[0]}</div></div>`).join('');
  const by=d.tasks_by_split_and_type;$('t_ds').innerHTML=`<table><tr><th>Task type</th><th class="n">Train</th><th class="n">Test</th><th class="n">Benchmark</th></tr>${Object.keys(by.train).map(q=>`<tr><td>${q}</td><td class="n">${f(by.train[q],0)}</td><td class="n">${f(by.test[q],0)}</td><td class="n">${f(by.benchmark[q],0)}</td></tr>`).join('')}</table>`}
 
 function stepsTable(){$('t_steps').innerHTML=`<table><tr><th class="n">Step</th><th>Job</th><th class="n">Reward</th><th class="n">Tokens</th><th class="n">Step s</th><th class="n">Rollouts s</th><th class="n">Log-probs s</th><th class="n">Update s</th><th class="n">Sync s</th></tr>${ST.map(s=>`<tr><td class="n">${s.step}</td><td>${s.job}</td><td class="n">${f(s['Avg Reward'],4)}</td><td class="n">${f(s['Mean Generation Length'],0)}</td><td class="n">${f(s['Total step time'],1)}</td>${PK.map(p=>`<td class="n">${f(s[p[0]]||0,1)}</td>`).join('')}</tr>`).join('')}</table>`}
 
-function insights(){const s1=ST[0],sl=ST[59],d=D.eval.drop,sum=k=>ST.reduce((a,s)=>a+(s[k]||0),0),tot=sum('Total step time');
+function insights(){const s1=ST[0],sl=ST[59],d=D.eval.drop||D.runs.r1.eval.drop,own=!!D.eval.drop,sum=k=>ST.reduce((a,s)=>a+(s[k]||0),0),tot=sum('Total step time');
  const I=[['The adapter fixed a specific misunderstanding.',`The base model often read "6.5 overs" as 6.5 decimal overs instead of 6 overs and 5 balls. <i>projection</i> went from ${pct(b.by_type.projection.accuracy)} to ${pct(t.by_type.projection.accuracy)} and <i>required_rate</i> from ${pct(b.by_type.required_rate.accuracy)} to ${pct(t.by_type.required_rate.accuracy)}.`],
  ['Most of the learning happened in the first 12 steps.',`Average reward rose from ${f(s1['Avg Reward'],2)} at step 1 to above 0.97 by step 11. After that the reward was flat and the model mainly got shorter: ${f(s1['Mean Generation Length'],0)} tokens per episode at step 1, ${f(sl['Mean Generation Length'],0)} at step 60.`],
  ['Shorter episodes made training itself faster.',`Step time fell from ${f(ST[1]['Total step time'],0)} s at step 2 to ${f(sl['Total step time'],0)} s at step 60. Step 1 took ${f(s1['Total step time'],0)} s, of which ${f(s1['policy_and_reference_logprobs'],0)} s was the first log-probability pass (one-time compilation and warm-up).`],
  ['The model learned to use fewer tool calls, and that cost a little accuracy on one type.',`Tool calls per episode went from ${f(b.mean_tool_calls)} to ${f(t.mean_tool_calls)}. On <i>milestone</i> the adapter averages ${f(t.by_type.milestone.mean_tool_calls)} calls against 3 in the reference (it skips <i>calculate</i>) and scores ${pct(t.by_type.milestone.accuracy)} against ${pct(b.by_type.milestone.accuracy)} for the base model. It is the only type below the base model.`],
- ['How the evaluation client handles reasoning changes the result.',`With earlier reasoning dropped from the conversation history the adapter scores ${pct(d.tuned.accuracy)} and ${pct(d.tuned.empty_final_rate)} of episodes end in an empty visible reply; with reasoning replayed, as in training, it scores ${pct(t.accuracy)} with none. The base model is ${pct(d.base.accuracy)} and ${pct(b.accuracy)}. The two settings were measured on the same 600 tasks in separate runs.`],
+ ['How the evaluation client handles reasoning changes the result.',own?`With earlier reasoning dropped from the conversation history the adapter scores ${pct(d.tuned.accuracy)} and ${pct(d.tuned.empty_final_rate)} of episodes end in an empty visible reply; with reasoning replayed, as in training, it scores ${pct(t.accuracy)} with none. The base model is ${pct(d.base.accuracy)} and ${pct(b.accuracy)}. The two settings were measured on the same 600 tasks in separate runs.`:`This was measured on the first run's adapter only: ${pct(d.tuned.accuracy)} with earlier reasoning dropped from the conversation history (${pct(d.tuned.empty_final_rate)} of episodes ending in an empty visible reply) against ${pct(D.runs.r1.eval.replay.tuned.accuracy)} with it replayed. It was not re-measured for the retrained adapter, whose ${pct(t.accuracy)} is with reasoning replayed.`],
  ['GPUs were busy about a quarter of the time.',`Mean GPU utilisation over the three jobs was ${f(TS.totals.gpu_util_pct.mean,1)}%. Of ${f(tot/60,0)} minutes of step time, rollouts took ${f(100*sum('generation')/tot,0)}%, the LoRA update ${f(100*sum('policy_training')/tot,0)}%, log-probabilities ${f(100*sum('policy_and_reference_logprobs')/tot,0)}% and the weight sync ${f(100*sum('prepare_for_generation/total')/tot,0)}%. Each job also spent about 12 minutes starting up before its first step.`],
- ['Splitting the run into 40-minute jobs is what got it started.',`Jobs with a 90-minute limit and the 4-node job were estimated to wait 10 hours or more; 40-minute single-node jobs started within seconds. The run finished in three such jobs, resuming from checkpoints saved every 2 steps.`],
+ ['Splitting the run into 40-minute jobs is what got it started.',RUN==='r1'?`Jobs with a 90-minute limit and the 4-node job were estimated to wait 10 hours or more; 40-minute single-node jobs started within seconds. The run finished in three such jobs, resuming from checkpoints saved every 2 steps.`:`Like the first run, the retrain was submitted as chained 40-minute single-node jobs. It finished in three, resuming from checkpoints saved every 2 steps; the two spare jobs in the chain were cancelled.`],
  ['Energy.',`Training used ${f(TS.totals.gpu_energy_kwh)} kWh of GPU energy. In serving, energy per correct answer fell from ${f(b.mwh_per_correct_answer,1)} to ${f(t.mwh_per_correct_answer,1)} mWh, mostly because episodes are shorter.`],
- ['Caveat: dataset.',`This run trained on the first dataset upload, in which ${f(100*1786/95788,1)}% of training tasks were ambiguous (two matches between the same teams on the same day). The benchmark shown here is from the corrected dataset.`],
+ ['Caveat: dataset.',RUN==='r1'?`This run trained on the first dataset upload, in which ${f(100*1786/95788,1)}% of training tasks were ambiguous (two matches between the same teams on the same day). The benchmark shown here is from the corrected dataset.`:`This run trained on the corrected dataset, from which the ambiguous tasks (two matches between the same teams on the same day) had been removed. Recipe and seed are the same as the first run's, so differences between the two runs mix the dataset change with run-to-run variation.`],
  ['Caveat: NVLink numbers.',`The NVLink counters sum to about ${f(TS.totals.nvlink_gib_tx_plus_rx,0)} GiB for the run. The counter units and whether they include other traffic on the shared NVLink switch were not verified, so read the NVLink chart as activity over time, not as volume.`],
- ['Caveat: scope.',`One training run, one seed, and a benchmark drawn from the same task templates as training (on other matches). The result shows the adapter is better at this task; it says little about other tools or domains.`]];
+ ['Caveat: scope.',`Two training runs with the same seed, and a benchmark drawn from the same task templates as training (on other matches). The result shows the adapter is better at this task; it says little about other tools or domains.`]];
  $('ins').innerHTML=I.map(x=>`<li><b>${x[0]}</b> ${x[1]}</li>`).join('')}
 
-function renderAll(){tiles();cmp();flow();stack();if(!renderAll.io&&'IntersectionObserver' in window){renderAll.io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){stack();renderAll.io.disconnect()}},{threshold:.15});renderAll.io.observe($('t_stack'))}loop();
+const RUNNAME={r1:'First run',r2:'Retrain'};
+function useRun(k){RUN=k;Object.assign(D,D.runs[k]);EV=D.eval.replay;b=EV.base;t=EV.tuned;TS=D.tel_summary;ST=D.steps;BT=D.batches;
+ if(!D.eval.drop)mode='replay';if(typeof tI!=='undefined'){tI=0}
+ ['r1','r2'].forEach(r=>{$('run_'+r).classList.toggle('on',r===k);$('run_'+r).setAttribute('aria-pressed',r===k)});
+ $('runinfo').textContent=k==='r1'?'run agentic-nemorl-1n-1201, trained on the first dataset upload (95,788 training tasks)':'run agentic-nemorl-v2-1201, trained on the corrected dataset (94,002 training tasks)';
+ $('b_drop').disabled=!D.eval.drop;$('b_drop').title=D.eval.drop?'':'Not measured for this run';$('b_drop').style.opacity=D.eval.drop?1:.45;
+ $('b_replay').classList.toggle('on',mode==='replay');$('b_drop').classList.toggle('on',mode==='drop')}
+$('run_r1').onclick=()=>{useRun('r1');renderAll()};$('run_r2').onclick=()=>{useRun('r2');renderAll()};
+function renderAll(){tiles();cmp();retrain();flow();stack();if(!renderAll.io&&'IntersectionObserver' in window){renderAll.io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){stack();renderAll.io.disconnect()}},{threshold:.15});renderAll.io.observe($('t_stack'))}loop();
  chR=lineChart($('c_reward'),{x:ST.map(s=>s.step),series:[{n:'Reward',v:ST.map(s=>s['Avg Reward']),c:'var(--s1)'}],min:.8,max:1,fmt:v=>f(v,2),xname:'Step',xticks:[0,14,29,44,59],label:'Average reward per step'});
  chL=lineChart($('c_len'),{x:ST.map(s=>s.step),series:[{n:'Tokens',v:ST.map(s=>s['Mean Generation Length']),c:'var(--s2)'}],min:0,fmt:v=>f(v,0),xname:'Step',xticks:[0,14,29,44,59],label:'Output tokens per episode'});
  chLo=lineChart($('c_loss'),{x:ST.map(s=>s.step),series:[{n:'Loss',v:ST.map(s=>s.Loss??null),c:'var(--s3)'}],fmt:v=>f(v,1),xname:'Step',xticks:[0,14,29,44,59],label:'Training loss per step'});
  chK=lineChart($('c_kl'),{x:ST.map(s=>s.step),series:[{n:'KL error',v:ST.map(s=>s['Generation KL Error']??null),c:'var(--s4)'}],min:0,fmt:v=>f(v,4),xname:'Step',xticks:[0,14,29,44,59],label:'Generation KL error per step'});
  phCur=phaseChart();hCur=heat();stepsTable();setStep(cur);
- if(!$('exsel').options.length){$('exsel').innerHTML=D.examples.map((e,i)=>`<option value="${i}">${e.qtype}: ${e.qid}</option>`).join('');$('exsel').onchange=showEx;$('replay').onclick=showEx}
+ $('exsel').innerHTML=D.examples.map((e,i)=>`<option value="${i}">${e.qtype}: ${e.qid}</option>`).join('');$('exsel').onchange=showEx;$('replay').onclick=showEx;
  showEx();bench();benchDetail();weights();cost();telAnim();telemetry();dataset();insights()}
-renderAll();
+useRun('r1');renderAll();
 </script>
 </body>
 </html>
