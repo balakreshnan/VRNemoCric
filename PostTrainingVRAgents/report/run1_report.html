@@ -43,6 +43,10 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--t2);font-size:13px}
 .cmprow{display:grid;grid-template-columns:54px 1fr 110px;gap:10px;align-items:center;margin:9px 0}.cmprow .trk{background:var(--grid);border-radius:5px;height:18px;overflow:hidden}.cmprow .bar{height:100%;border-radius:5px;width:0;transition:width .7s cubic-bezier(.2,.7,.2,1)}
 .cmprow .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.cmprow .lab{color:var(--t2)}
 .badge.warnb{border-color:var(--warn);color:var(--warn)}.gh{display:inline-block;height:10px;border-radius:3px;background:var(--s1);vertical-align:middle;margin-right:8px}tr.this td{background:var(--hl);font-weight:600}#t_cost td.n,#t_cost th.n,#t_cost td:nth-child(4){white-space:nowrap}#t_cost table{min-width:860px}
+@keyframes rowin{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+#t_stack tr.rin{opacity:0;animation:rowin .45s ease-out forwards}#t_stack tr.rin .badge.nv{display:inline-block;animation:pop .5s ease-out backwards}
+@media (prefers-reduced-motion:reduce){#t_stack tr.rin{opacity:1;animation:none}#t_stack tr.rin .badge.nv{animation:none}}
+.badge.nv{border-color:var(--good);color:var(--good);font-weight:600}#t_stack td:first-child{white-space:nowrap;color:var(--t3)}#t_stack table{min-width:900px}
 .traj{display:grid;gap:6px}.stepb{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}.stepb.show{opacity:1;transform:none}
 .stepb code{font-size:12px;color:var(--t2);word-break:break-word}.stepb.final.ok{border-color:var(--good)}.stepb.final.bad{border-color:var(--crit)}
 .badge{display:inline-block;font-size:11.5px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);color:var(--t2)}.badge.ok{border-color:var(--good);color:var(--good)}.badge.bad{border-color:var(--crit);color:var(--crit)}
@@ -66,6 +70,10 @@ ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max
 <h2>End-to-end flow</h2>
 <p>Select a stage to see what ran there. Moving dots show the direction of data: blue for datasets and tasks, orange for model weights, green for measurements.</p>
 <div class="card"><svg id="flow" viewBox="0 0 1080 330" role="img" aria-label="Pipeline from source dataset to published adapter"></svg><div id="flowinfo" style="min-height:66px;margin-top:8px"></div></div>
+
+<h2>Model, datasets and software used</h2>
+<p>Everything the run was built on. Components from NVIDIA carry a badge. "Checked" versions were printed by jobs on Rhea on 1 December 2026; "recorded" versions come from the notes of the 24 November run on the same environments and were not printed again.</p>
+<div class="card"><div class="controls" id="stk_btn" role="group" aria-label="Filter"></div><p class="sub" id="stk_count"></p><div class="tw" id="t_stack"></div></div>
 
 <h2>What one training step does</h2>
 <p>Each of the 60 steps runs this loop on one node with 4 GPUs: 32 tasks, 8 episodes each, 256 episodes. The animation spends time in each phase in proportion to how long that phase took in the step selected in the playback below.</p>
@@ -234,6 +242,47 @@ function flow(){const w=190,h=56,pos=Object.fromEntries(NODES.map(n=>[n[0],n]));
  NODES.forEach(n=>g+=`<g class="node" data-id="${n[0]}" tabindex="0" role="button" aria-label="${n[3]}"><rect x="${n[1]}" y="${n[2]}" width="${w}" height="${h}"/><text x="${n[1]+12}" y="${n[2]+23}">${n[3]}</text><text class="s" x="${n[1]+12}" y="${n[2]+41}">${n[4]}</text></g>`);
  $('flow').innerHTML=g;const pick=id=>{document.querySelectorAll('#flow .node').forEach(e=>e.classList.toggle('sel',e.dataset.id===id));const n=pos[id];$('flowinfo').innerHTML=`<h3>${n[3]}</h3><p>${n[5]}</p>`};
  document.querySelectorAll('#flow .node').forEach(e=>{e.onclick=()=>pick(e.dataset.id);e.onkeydown=k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();pick(e.dataset.id)}}});pick('cur')}
+
+/* ---------- software stack ---------- */
+const STACK=[
+ ['Model','Nemotron 3.5 Lightning 30B-A3B (BF16)',1,'Base model that was post-trained: hybrid Mamba-Transformer, mixture of experts, about 3B parameters active per token','nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16, 61 GB'],
+ ['Model','LoRA adapter (output of this run)',0,'The only trained weights: rank 32, 99 weight pairs','95 MB, public on Hugging Face'],
+ ['Dataset','CricketData-T20-Reasoning-Qwen3.8-Full',0,'Source: 500,000 cricket questions with the match state each was computed from','Balab2021, CC0'],
+ ['Dataset','CricketData-T20-Agentic-ToolUse',0,'Built in this project: tool-use tasks, scorebook, checker','Balab2021, CC0, public'],
+ ['Data pipeline','NeMo Curator',1,'Pipeline framework: readers, writers, custom stages for extraction, de-duplication, filtering, task generation, validation','1.4.0 (checked)'],
+ ['Data pipeline','Cosmos Xenna',1,'Executor that runs the Curator stages on Ray','0.2.0 (checked)'],
+ ['Data pipeline','Ray',0,'Distributed runtime under Xenna','2.60.1 (checked)'],
+ ['Data pipeline','pandas, PyArrow',0,'Tables and Parquet files','3.1.2, 26.0.1 (checked)'],
+ ['Training','NeMo RL',1,'Reinforcement-learning loop: GRPO, leave-one-out baseline, checkpointing, weight sync to the rollout engines','main, commit a03ffa1 (checked)'],
+ ['Training','NeMo Automodel',1,'Training backend: its own Nemotron-H implementation, LoRA layers, FSDP across the 4 GPUs','0.6.1 on PyTorch 2.13 (recorded)'],
+ ['Training','NeMo Gym',1,'Environment framework: agent loop, tool endpoints, reward; hosts the cricket_agent environment','version pinned by NeMo RL (not printed)'],
+ ['Training','Transformer Engine',1,'Attention and linear kernels used by Automodel','2.18 (recorded)'],
+ ['Training','vLLM',0,'Rollout generation inside NeMo RL, one engine per GPU, tool-call and reasoning parsing','0.33 on PyTorch 2.14 (recorded)'],
+ ['Training','flash-attn, mamba-ssm, causal-conv1d, DeepEP, FlashInfer',0,'Compiled kernels for training and rollouts, built from source for sm_90 and sm_100','2.8.1, 2.3.2, 1.6.2, FlashInfer 0.7.2 (recorded)'],
+ ['Training','Triton',0,'JIT kernels; patched at start-up by the project to target Vera Rubin','3.7 and 3.8 (recorded)'],
+ ['Training','Ray, Hydra / OmegaConf, uv',0,'Process orchestration, configuration, Python environments','Python 3.13.14 (recorded)'],
+ ['Serving and evaluation','SGLang, Vera Rubin build',1,'Serves base and tuned models for evaluation and inference. SGLang is open source; the Rubin image is built by NVIDIA','0.5.20, image dl/dgx/sglang:rubin-py3-devel (checked)'],
+ ['Serving and evaluation','PyTorch, NVIDIA Rubin build',1,'Framework inside the SGLang and tooling containers','2.15.0a0 rubin, CUDA 13.5 (checked)'],
+ ['Serving and evaluation','sgl-kernel, FlashInfer, transformers',0,'Kernels and tokenizer under SGLang','0.4.7, 0.7.1, 5.12.1 (checked)'],
+ ['Serving and evaluation','Evaluation client (project code)',0,'Agent loop against the OpenAI-compatible API, tool execution, scoring','Python standard library'],
+ ['Telemetry','nvidia-smi',1,'GPU utilisation, memory, power, temperature; NVLink counters; GPU processes','driver 620.70.10 (checked)'],
+ ['Telemetry','Sampler and analysis (project code)',0,'Reads nvidia-smi, /proc and /sys every few seconds; computes energy and network volumes','Python standard library'],
+ ['Publishing and tracking','Hugging Face Hub (huggingface_hub)',0,'Public dataset and adapter repositories','not printed'],
+ ['Publishing and tracking','Weights & Biases',0,'Training metrics, telemetry time series, benchmark tables','not printed'],
+ ['Publishing and tracking','safetensors',0,'Adapter files and the file-level merge into the checkpoint','not printed'],
+ ['Infrastructure','Vera Rubin GPUs (VR NVL72)',1,'4 per node, 286.5 GB each','Rhea cluster'],
+ ['Infrastructure','Vera CPU',1,'Host processors: 352 threads and about 1.43 TB memory per node','aarch64'],
+ ['Infrastructure','NVLink',1,'GPU-to-GPU links, 36 per GPU','counters sampled'],
+ ['Infrastructure','CUDA toolkit',1,'Compilers and libraries in the containers','13.5 (checked)'],
+ ['Infrastructure','NVIDIA PyTorch container',1,'Tooling image that hosts the Curator, NeMo RL and merge environments','dl/dgx/pytorch:main-py3-devel, arm64'],
+ ['Infrastructure','enroot and pyxis',1,'Container runtime and Slurm plugin used to run the images','cluster install'],
+ ['Infrastructure','Slurm, Lustre, RoCE network',0,'Scheduler, shared storage for models, data and runs, node networking','cluster install']];
+let stkF='all';
+function stack(){const nv=STACK.filter(r=>r[2]).length;$('stk_btn').innerHTML=[['all','All components'],['nv','NVIDIA only'],['other','Others']].map(b=>`<button data-f="${b[0]}" class="${stkF===b[0]?'on':''}" aria-pressed="${stkF===b[0]}">${b[1]}</button>`).join('');
+ $('stk_btn').querySelectorAll('button').forEach(b=>b.onclick=()=>{stkF=b.dataset.f;stack()});
+ const rows=STACK.filter(r=>stkF==='all'||(stkF==='nv')===!!r[2]);
+ $('stk_count').textContent=`${STACK.length} components, ${nv} from NVIDIA. Showing ${rows.length}.`;
+ $('t_stack').innerHTML=`<table><tr><th>Area</th><th>Component</th><th>What it did in this run</th><th>Version or identifier</th></tr>${rows.map((r,i)=>`<tr class="rin" style="animation-delay:${i*55}ms"><td>${i===0||rows[i-1][0]!==r[0]?r[0]:''}</td><td><b>${r[1]}</b>${r[2]?` <span class="badge nv" style="animation-delay:${i*55+250}ms">NVIDIA</span>`:''}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</table>`}
 
 /* ---------- step loop ---------- */
 const PH=[['Sample tasks','32 tasks × 8 episodes','data_processing'],['Rollouts','vLLM generates, agent calls tools','generation'],['Reward','exact answer check','reward_calculation'],['Log-probs + advantages','policy and reference','policy_and_reference_logprobs'],['LoRA update','GRPO loss, Automodel','policy_training'],['Weight sync','merged weights to vLLM','prepare_for_generation/total']];
@@ -408,7 +457,7 @@ function insights(){const s1=ST[0],sl=ST[59],d=D.eval.drop,sum=k=>ST.reduce((a,s
  ['Caveat: scope.',`One training run, one seed, and a benchmark drawn from the same task templates as training (on other matches). The result shows the adapter is better at this task; it says little about other tools or domains.`]];
  $('ins').innerHTML=I.map(x=>`<li><b>${x[0]}</b> ${x[1]}</li>`).join('')}
 
-function renderAll(){tiles();cmp();flow();loop();
+function renderAll(){tiles();cmp();flow();stack();if(!renderAll.io&&'IntersectionObserver' in window){renderAll.io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){stack();renderAll.io.disconnect()}},{threshold:.15});renderAll.io.observe($('t_stack'))}loop();
  chR=lineChart($('c_reward'),{x:ST.map(s=>s.step),series:[{n:'Reward',v:ST.map(s=>s['Avg Reward']),c:'var(--s1)'}],min:.8,max:1,fmt:v=>f(v,2),xname:'Step',xticks:[0,14,29,44,59],label:'Average reward per step'});
  chL=lineChart($('c_len'),{x:ST.map(s=>s.step),series:[{n:'Tokens',v:ST.map(s=>s['Mean Generation Length']),c:'var(--s2)'}],min:0,fmt:v=>f(v,0),xname:'Step',xticks:[0,14,29,44,59],label:'Output tokens per episode'});
  chLo=lineChart($('c_loss'),{x:ST.map(s=>s.step),series:[{n:'Loss',v:ST.map(s=>s.Loss??null),c:'var(--s3)'}],fmt:v=>f(v,1),xname:'Step',xticks:[0,14,29,44,59],label:'Training loss per step'});
