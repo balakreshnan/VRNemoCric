@@ -15,8 +15,8 @@ import wandb
 
 run_dir, eval_dir = Path(sys.argv[1]), Path(sys.argv[2])
 name = os.environ.get("RUN_NAME", run_dir.name)
-run = wandb.init(project=os.environ.get("WANDB_PROJECT", "nemotron35-cricket-agentic-rhea"), name=f"{name}-analytics", job_type="analytics",
-                 dir=str(run_dir))
+run = wandb.init(project=os.environ.get("WANDB_PROJECT", "nemotron35-cricket-agentic-rhea"), name=os.environ.get("ANALYTICS_NAME") or f"{name}-analytics", job_type="analytics",
+                 notes=os.environ.get("ANALYTICS_NOTES") or None, dir=str(run_dir))
 ts = run_dir / "telemetry.timeseries.csv"
 if ts.exists():
     for k in ("gpu_util_mean_pct", "gpu_power_total_w", "gpu_mem_used_mean_mib", "gpu_mem_used_max_mib", "cpu_util_mean_pct",

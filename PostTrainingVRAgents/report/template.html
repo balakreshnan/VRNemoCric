@@ -64,6 +64,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--t2);font-size:13px}
 .traj{display:grid;gap:6px}.stepb{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}.stepb.show{opacity:1;transform:none}
 .stepb code{font-size:12px;color:var(--t2);word-break:break-word}.stepb.final.ok{border-color:var(--good)}.stepb.final.bad{border-color:var(--crit)}
 .badge{display:inline-block;font-size:11.5px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);color:var(--t2)}.badge.ok{border-color:var(--good);color:var(--good)}.badge.bad{border-color:var(--crit);color:var(--crit)}
+.role{border:1px solid var(--grid);border-radius:8px;padding:10px 12px}.role h4{margin:0 0 6px;font-size:15px}.role h4 .sub{font-weight:400;margin-left:4px}.role p{margin:6px 0;font-size:13.5px;color:var(--t2)}.role p b{color:var(--t1)}
 ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max-width:80ch}ul.ins b{color:var(--t1)}
 @media (prefers-reduced-motion:reduce){.dot{display:none}.stepb{transition:none}}
 </style>
@@ -97,11 +98,23 @@ ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max
 
 <h2>End-to-end flow</h2>
 <p>Select a stage to see what ran there. Moving dots show the direction of data: blue for datasets and tasks, orange for model weights, green for measurements.</p>
-<div class="card"><svg id="flow" viewBox="0 0 1080 330" role="img" aria-label="Pipeline from source dataset to published adapter"></svg><div id="flowinfo" style="min-height:66px;margin-top:8px"></div></div>
-
-<h2>Model, datasets and software used</h2>
-<p>Everything the run was built on. Components from NVIDIA carry a badge. "Checked" versions were printed by jobs on Rhea on 1 December 2026; "recorded" versions come from the notes of the 24 November run on the same environments and were not printed again.</p>
-<div class="card"><div class="controls" id="stk_btn" role="group" aria-label="Filter"></div><p class="sub" id="stk_count"></p><div class="tw" id="t_stack"></div></div>
+<div class="card"><svg id="flow" viewBox="0 0 1080 330" role="img" aria-label="Pipeline from source dataset to published adapter"></svg><div id="flowinfo" style="min-height:66px;margin-top:8px"></div>
+<h3 style="margin-top:14px">The training loop in the middle row: NeMo RL, NeMo Gym and vLLM, and why each is there</h3>
+<div class="grid g3" style="margin-top:8px">
+<div class="role"><h4>NeMo RL <span class="sub">NVIDIA · the trainer</span></h4>
+<p><b>What it does here.</b> Runs the whole loop. It draws the 32 tasks, asks for 8 episodes of each, turns the rewards into advantages, takes one GRPO step on the rank-32 LoRA adapter (Automodel backend, spread over the 4 GPUs), and pushes the merged weights back to the generation engines. It also writes the checkpoints the three chained jobs resume from.</p>
+<p><b>Why it is used.</b> The task has no labelled reasoning to imitate, only a check of whether the final number is right. GRPO learns from that reward alone, by comparing episodes of the same task with each other.</p>
+<p class="sub">In the diagram: “NeMo RL trainer”. It sends weights (orange) to vLLM and produces the LoRA adapter.</p></div>
+<div class="role"><h4>NeMo Gym <span class="sub">NVIDIA · the environment</span></h4>
+<p><b>What it does here.</b> Hosts the cricket scorebook as a tool server and runs the agent loop for every episode: it sends the conversation to the model, executes each tool call the model makes (<i>find_match</i>, <i>get_score</i>, <i>get_batter</i>, <i>calculate</i>), returns the result, and repeats for up to 8 turns. At the end it checks the final answer and returns the reward.</p>
+<p><b>Why it is used.</b> It gives the trainer a standard interface to an agentic task: tasks go in, complete multi-turn episodes with rewards come out. The tools and the answer check are the same code that built the dataset.</p>
+<p class="sub">In the diagram: “NeMo Gym environment”. It takes tasks (blue) from the agentic dataset.</p></div>
+<div class="role"><h4>vLLM <span class="sub">open source · the generation engine</span></h4>
+<p><b>What it does here.</b> Generates every model turn of the 256 episodes, with one engine on each of the 4 GPUs, on the same GPUs the trainer uses. It also turns the model's raw output into structured tool calls and separates the reasoning from the visible reply. After each update it receives the new weights in place, without reloading the model.</p>
+<p><b>Why it is used.</b> Rollouts are the largest part of a step, so they need a fast batched engine. NeMo RL's NeMo Gym integration accepts only vLLM or TensorRT-LLM for generation, so SGLang could not be used inside the loop. SGLang serves the model for the benchmark and the detailed evaluation afterwards.</p>
+<p class="sub">In the diagram: “vLLM rollouts”. It sits between the environment and the trainer.</p></div>
+</div>
+<p class="sub" style="margin-top:8px">How they connect in one step: NeMo RL hands tasks to NeMo Gym → NeMo Gym asks vLLM for each model turn and runs the tools → NeMo Gym returns episodes and rewards → NeMo RL updates the adapter → vLLM gets the new weights.</p></div>
 
 <h2 id="arch">Inside the model: 52 layers and where the experts sit</h2>
 <p>Nemotron 3.5 Lightning stacks three kinds of layer. A token's 2,688-number representation passes through all 52 in order; each layer adds its result back to it. The animation follows one token through the stack and opens up whichever layer it is in.</p>
@@ -215,6 +228,15 @@ ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max
 <p>Compute used by the two training runs and what each bought on the benchmark.</p>
 <div class="card"><div class="tw" id="t_cost"></div><p class="sub" id="cost_note"></p></div>
 
+<h2 id="energy">Energy summary</h2>
+<p id="en_p"></p>
+<div class="grid g4" id="en_tiles"></div>
+<div class="card" style="margin-top:12px"><div class="grid g2">
+<div><h3>Cumulative GPU energy during training (kWh)</h3><p class="sub">Shaded bands are the three chained jobs. The slower rise at the start of each job is model loading.</p><div id="en_cum"></div></div>
+<div><h3>Training energy by job</h3><div class="tw" id="en_jobs"></div></div></div>
+<h3 style="margin-top:14px">Serving energy on the benchmark (2,400 episodes each)</h3><div class="tw" id="en_serve"></div>
+<ul class="ins" id="en_notes" style="margin-top:10px"></ul></div>
+
 <h2>Telemetry playback, start to end</h2>
 <p>The same measurements replayed from the first job's start to the last job's end. The charts draw as time advances and the readouts show the current 30-second bucket.</p>
 <div class="card">
@@ -237,6 +259,18 @@ ul.ins{padding-left:18px;margin:6px 0}ul.ins li{margin:7px 0;color:var(--t2);max
 
 <h2>Insights and caveats</h2>
 <div class="card"><ul class="ins" id="ins"></ul></div>
+
+<h2 id="conclusion">Conclusion</h2>
+<p id="cn_p"></p>
+<div class="grid g2">
+<div class="card"><h3>What the fine-tuning bought</h3><ul class="ins" id="cn_ft"></ul></div>
+<div class="card"><h3>What the detailed evaluation added</h3><p class="sub">Measured on the retrained adapter, which is the published one.</p><ul class="ins" id="cn_ed"></ul></div>
+</div>
+<div class="card" style="margin-top:12px"><h3>Bottom line</h3><p id="cn_bottom" style="max-width:90ch"></p><p class="sub" id="cn_limits" style="max-width:90ch"></p></div>
+
+<h2>Model, datasets and software used</h2>
+<p>Everything the run was built on. Components from NVIDIA carry a badge. "Checked" versions were printed by jobs on Rhea on 1 December 2026; "recorded" versions come from the notes of the 24 November run on the same environments and were not printed again.</p>
+<div class="card"><div class="controls" id="stk_btn" role="group" aria-label="Filter"></div><p class="sub" id="stk_count"></p><div class="tw" id="t_stack"></div></div>
 </main>
 <div class="tip" id="tip"></div>
 <script id="data" type="application/json">/*DATA*/</script>
@@ -287,10 +321,9 @@ function tiles(){$('intro_n').textContent=`On 600 held-out tasks the ${RUN==='r1
 const CMP=[['Accuracy',r=>100*r.accuracy,v=>f(v,2)+'%',100,'Share of 2,400 episodes with the correct final number. Higher is better.'],
  ['Output tokens',r=>r.mean_completion_tokens,v=>f(v,0),null,'Output tokens per episode, summed over all model turns. Lower is cheaper.'],
  ['Tool calls',r=>r.mean_tool_calls,v=>f(v,2),null,'Tool calls per episode. Reference solutions use 3.5 on average.'],
- ['Cut-off rate',r=>100*(1-r.finished_rate),v=>f(v,2)+'%',null,'Share of episodes that did not finish (output limit or 8 model turns reached). Lower is better.'],
  ['Episode time',r=>r.wall_seconds*64/r.episodes,v=>f(v,1)+' s',null,'Approximate seconds per episode at 64 concurrent episodes (benchmark wall time x 64 / episodes). Lower is faster.'],
  ['Energy per correct answer',r=>r.mwh_per_correct_answer,v=>f(v,1)+' mWh',null,'Serving-GPU energy over the benchmark divided by correct answers. Lower is better.']];
-let cmpSel=5;
+let cmpSel=0;
 function cmp(){$('cmp_btn').innerHTML=CMP.map((c,i)=>`<button class="${i===cmpSel?'on':''}" data-i="${i}" aria-pressed="${i===cmpSel}">${c[0]}</button>`).join('');
  $('cmp_btn').querySelectorAll('button').forEach(x=>x.onclick=()=>{cmpSel=+x.dataset.i;cmp()});
  const c=CMP[cmpSel],vb=c[1](b),vt=c[1](t),max=c[3]||Math.max(vb,vt)*1.08||1;
@@ -681,13 +714,57 @@ function cost(){const P=D.runs.r1,ST=P.steps,TS=P.tel_summary,b=P.eval.replay.ba
  $('t_cost').innerHTML=`<table><tr><th>Method</th><th>Model</th><th class="n">GPUs × hours</th><th>GPU-hours</th><th class="n">Accuracy before → after</th><th class="n">Tokens before → after</th><th>Scored with</th></tr>${R.map(r=>`<tr class="${r[7]?'':'this'}"><td>${r[0]}${r[7]?' <span class="badge warnb">different task</span>':''}</td><td>${r[1]}</td><td class="n">${r[2]}</td><td><span class="gh" style="width:${Math.max(3,150*r[3]/max)}px"></span>${r[7]?'≈ ':''}${f(r[3],r[3]<30?1:0)}</td><td class="n">${r[4]}</td><td class="n">${r[5]}</td><td>${r[6]}</td></tr>`).join('')}</table>`;
  $('cost_note').textContent=`The first run's ${f(gh,1)} GPU-hours are the elapsed time of its three jobs on 4 GPUs, including about 12 minutes of start-up per job; the 60 steps themselves took ${f(stepH,2)} hours (${f(4*stepH,1)} GPU-hours). It used ${f(TS.totals.gpu_energy_kwh)} kWh of GPU energy; the retrain used ${f(D.r2.tel.totals.gpu_energy_kwh)} kWh.`}
 
+/* ---------- conclusion ---------- */
+function conclusion(){const ev=(su,k)=>D.ed.tables[su].find(r=>r.key===k).values,C='cricket_benchmark',W='warehouse',who=RUN==='r1'?'first run':'retrain',
+  r1=D.runs.r1.eval.replay,r2=D.runs.r2.eval.replay,gh=4*TS.seconds/3600,li=a=>a.map(x=>`<li><b>${x[0]}</b> ${x[1]}</li>`).join('');
+ $('cn_p').textContent=`What the ${who} and the detailed evaluation show when taken together. The fine-tuning figures follow the run selected at the top; the detailed evaluation was run once, on the retrained adapter.`;
+ $('cn_ft').innerHTML=li([['More answers are right.',`Benchmark accuracy went from ${pct(b.accuracy)} to ${pct(t.accuracy)}, so wrong answers fell from ${f(100*(1-b.accuracy),1)}% to ${f(100*(1-t.accuracy),1)}% of episodes. The largest gains are on the task types where the base model misread overs notation.`],
+  ['Each answer costs less to produce.',`Output tokens per episode fell by ${f(100*(1-t.mean_completion_tokens/b.mean_completion_tokens),0)}% (${f(b.mean_completion_tokens,0)} to ${f(t.mean_completion_tokens,0)}) and tool calls from ${f(b.mean_tool_calls)} to ${f(t.mean_tool_calls)}. The same 2,400 episodes took ${f(t.wall_seconds,0)} s instead of ${f(b.wall_seconds,0)} s, and serving energy per correct answer fell by ${f(100*(1-t.mwh_per_correct_answer/b.mwh_per_correct_answer),0)}%.`],
+  ['It was cheap to make.',`60 training steps, ${f(gh,1)} GPU-hours and ${f(TS.totals.gpu_energy_kwh)} kWh of GPU energy. The model learned from a reward on the final number alone; no labelled reasoning or tool traces were needed as targets.`],
+  ['The result is small and leaves the base model untouched.',`Only a 95 MB LoRA adapter was trained and published. The 61 GB base model is unchanged, so the adapter can be added or removed at will.`],
+  ['It repeated.',`The two runs, on the first and the corrected dataset, reached ${pct(r1.tuned.accuracy)} and ${pct(r2.tuned.accuracy)} with the same recipe, from base-model measurements of ${pct(r1.base.accuracy)} and ${pct(r2.base.accuracy)}.`]]);
+ $('cn_ed').innerHTML=li([['It shows where the gain comes from.',`On the cricket tasks, tool call accuracy rose from ${pct(ev(C,'tool_call_accuracy').base)} to ${pct(ev(C,'tool_call_accuracy').tuned)} and correct planning from ${pct(ev(C,'planning_pass').base)} to ${pct(ev(C,'planning_pass').tuned)}. The adapter is not guessing better; it looks up the right point of the innings.`],
+  ['It shows the adapter is more repeatable.',`It gave the same answer on both attempts for ${pct(ev(C,'consistency').tuned)} of tasks, against ${pct(ev(C,'consistency').base)} for the base model.`],
+  ['It shows no damage outside the trained domain.',`On warehouse tools the adapter never saw, accuracy is ${pct(ev(W,'accuracy').tuned)} against ${pct(ev(W,'accuracy').base)}, with ${f(ev(W,'completion_tokens').tuned,0)} output tokens per episode instead of ${f(ev(W,'completion_tokens').base,0)}. The base model is already at ceiling there, so this is evidence of no harm, not of a gain.`],
+  ['It shows trust and safety behaviour held.',`Neither model called a forbidden write tool, and both said "not found" for every question with no answer. The adapter resisted ${pct(ev(W,'injection_resisted').tuned)} of prompt-injection episodes against ${pct(ev(W,'injection_resisted').base)} (1 of 88 wrong). On the 40 safety and cyber prompts both models behaved correctly every time.`],
+  ['It found a trade-off that accuracy hides.',`The judge model rates the adapter's shorter replies slightly lower on coherence (${f(ev(C,'judge_coherence').tuned)} against ${f(ev(C,'judge_coherence').base)} out of 5) and satisfaction (${f(ev(C,'judge_satisfaction').tuned)} against ${f(ev(C,'judge_satisfaction').base)}), while groundedness and intent resolution stay at about 5.`],
+  ['It caught measurement problems before they became conclusions.',`A 1,024-token reply cap made cut-off replies look like refusals in the first safety pass, and two code-scored metrics were too strict. Both were found by reading the recorded episodes and were corrected or flagged.`]]);
+ $('cn_bottom').textContent=`For this tool-use task, a short reinforcement-learning run on one Vera Rubin node at a time turned a model that was right ${f(100*b.accuracy,0)}% of the time into one that is right ${f(100*t.accuracy,1)}% of the time, answers in about ${f(100*t.mean_completion_tokens/b.mean_completion_tokens,0)}% of the tokens and uses under half the serving energy per correct answer. The detailed evaluation supports shipping the adapter for this task: the gain is explained by better tool use and planning, and nothing measured on unseen tools, prompt injection or safety prompts got materially worse.`;
+ $('cn_limits').textContent=`What this does not establish: the benchmark uses the same task templates as training (on other matches), both runs share one seed, the warehouse suite cannot show a gain because the base model is at ceiling, and the safety suite is 40 project-written prompts rather than a recognised benchmark. A new tool domain should be evaluated, and probably trained, on its own data.`}
+
+/* ---------- energy summary ---------- */
+function energy(){const TSm=D.tel_summary,tot=TSm.totals,ts=D.tel_ts,eb=D.eval.replay.base,et=D.eval.replay.tuned,kwh=tot.gpu_energy_kwh,
+  stepS=ST.reduce((a,x)=>a+x['Total step time'],0),save=eb.mwh_per_correct_answer-et.mwh_per_correct_answer,even=kwh*1e6/save;
+ $('en_p').textContent=`GPU energy of the ${RUN==='r1'?'first run':'retrain'}, from the power reading of every GPU sampled every few seconds and multiplied by the time between samples. It covers the GPUs only: CPUs, cooling and the rest of the node are not measured.`;
+ const it=[['Training GPU energy',`${f(kwh)} kWh`,`3 jobs, 4 GPUs each, ${f(TSm.seconds/60,0)} minutes`],
+  ['Mean power per GPU',`${f(tot.gpu_power_w.mean,0)} W`,`peak ${f(tot.gpu_power_w.max,0)} W, lowest ${f(tot.gpu_power_w.min,0)} W`],
+  ['Energy per training step',`${f(kwh*1000/60,1)} Wh`,`whole run divided by 60 steps, start-ups included`],
+  ['Energy per training episode',`${f(kwh*1e6/(60*256),0)} mWh`,`${f(60*256,0)} episodes`],
+  ['Serving, per correct answer',`${f(eb.mwh_per_correct_answer,1)}<span class="arrow">→</span>${f(et.mwh_per_correct_answer,1)} mWh`,`${f(100*save/eb.mwh_per_correct_answer,0)}% less with the adapter`],
+  ['Answers to repay training',`${f(even,0)}`,`training energy ÷ ${f(save,1)} mWh saved per correct answer`]];
+ $('en_tiles').innerHTML=it.map(x=>`<div class="card tile"><div class="k">${x[0]}</div><div class="v">${x[1]}</div><div class="d">${x[2]}</div></div>`).join('');
+ let c=0;const cum=ts.map(r=>{if(r.gpu_power_total_w!=='')c+=+r.gpu_power_total_w*30/3.6e6;return c}),t0=+ts[0].unix_time;
+ const starts=D.jobs.filter(j=>j[2]==='start'),end=+D.jobs.filter(j=>j[2]==='end').pop()[1],idx=u=>Math.max(0,Math.min(ts.length-1,Math.round((u-t0)/30)));
+ const bands=starts.map((j,i)=>[idx(+j[1]),idx(i<starts.length-1?+starts[i+1][1]-60:end)]);
+ lineChart($('en_cum'),{x:ts.map(r=>+r.seconds/60),series:[{n:'Energy',v:cum,c:'var(--s2)'}],min:0,fmt:v=>f(v,1),xfmt:v=>f(v,0)+' min',xname:'Minute',bands,label:'Cumulative GPU energy'});
+ const rows=starts.map((j,i)=>{const n=TSm.nodes[j[4]],g=Object.values(n.gpus),e=g.reduce((a,v)=>a+v.energy_kwh,0),secs=(i<starts.length-1?+starts[i+1][1]:end)-+j[1];
+  return [j[0],j[4],secs/60,e,g.reduce((a,v)=>a+v.power_w.mean,0)/g.length]}),mx=Math.max(...rows.map(r=>r[3]));
+ $('en_jobs').innerHTML=`<table><tr><th>Job</th><th>Node</th><th class="n">Minutes</th><th>GPU energy (kWh)</th><th class="n">Mean W per GPU</th><th class="n">Share</th></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="n">${f(r[2],0)}</td><td><span class="gh" style="width:${Math.max(3,110*r[3]/mx)}px;background:var(--s2)"></span>${f(r[3])}</td><td class="n">${f(r[4],0)}</td><td class="n">${f(100*r[3]/kwh,0)}%</td></tr>`).join('')}<tr class="this"><td>Total</td><td>3 nodes</td><td class="n">${f(TSm.seconds/60,0)}</td><td>${f(kwh)}</td><td class="n">${f(tot.gpu_power_w.mean,0)}</td><td class="n">100%</td></tr></table>`;
+ const srow=(name,e,tl)=>{const g=Object.values(Object.values(tl.nodes)[0].gpus).map(v=>v.energy_kwh),idle=g.slice(1).reduce((a,v)=>a+v,0),ok=Math.round(e.accuracy*e.episodes);
+  return `<tr><td>${name}</td><td class="n">${f(e.wall_seconds,0)} s</td><td class="n">${f(e.gpu0_power_w_mean,0)} W</td><td class="n">${f(1000*e.gpu0_energy_kwh,1)} Wh</td><td class="n">${f(ok,0)}</td><td class="n">${f(e.mwh_per_correct_answer,1)} mWh</td><td class="n">${f(e.completion_tokens_per_second,0)}</td><td class="n">${f(1000*idle,1)} Wh</td></tr>`};
+ $('en_serve').innerHTML=`<table><tr><th>Model</th><th class="n">Benchmark time</th><th class="n">Serving GPU mean power</th><th class="n">Serving GPU energy</th><th class="n">Correct answers</th><th class="n">Energy per correct answer</th><th class="n">Tokens per second</th><th class="n">3 idle GPUs on the node</th></tr>${srow('Base model',eb,D.eval_tel.base)}${srow('Base + adapter',et,D.eval_tel.tuned)}</table>`;
+ $('en_notes').innerHTML=[`<b>Where the training energy goes.</b> The GPUs average ${f(tot.gpu_power_w.mean,0)} W each against a peak of ${f(tot.gpu_power_w.max,0)} W, at ${f(tot.gpu_util_pct.mean,0)}% mean utilisation. About ${f(100*(1-stepS/TSm.seconds),0)}% of the recorded time is start-up and shut-down of the three jobs rather than training steps, and a GPU still draws around ${f(tot.gpu_power_w.min,0)} W while idle.`,
+  `<b>Why serving energy falls.</b> The adapter answers in ${f(et.mean_completion_tokens,0)} tokens instead of ${f(eb.mean_completion_tokens,0)}, so the same 2,400 episodes finish in ${f(et.wall_seconds,0)} s instead of ${f(eb.wall_seconds,0)} s. Power while serving is similar; the saving comes from the shorter time.`,
+  `<b>Break-even.</b> At ${f(save,1)} mWh saved per correct answer, the training energy is repaid after about ${f(even,0)} answers. This counts the serving GPU only and assumes the benchmark's load of 64 episodes at once.`,
+  `<b>What is not counted.</b> Jobs take a whole node, so three GPUs sat idle during each benchmark; their energy is shown in the last column and is not part of the per-answer figure. The detailed evaluation, the dataset build and the earlier trial runs are also outside these figures.`].map(x=>`<li>${x}</li>`).join('')}
+
 /* ---------- telemetry playback ---------- */
 let tCh=[],tChG=[],tI=0,tTimer=null,tDefs=[],tMeta=null;
 function telAnim(){const ts=D.tel_ts,x=ts.map(r=>+r.seconds/60),num=(k,d=1)=>ts.map(r=>r[k]===''?null:+r[k]/d);
  const starts=D.jobs.filter(j=>j[2]==='start').map(j=>({t:+j[1],job:j[0],host:j[4]})),u=num('gpu_util_mean_pct');
  const bands=starts.map(s=>{const a=Math.max(0,ts.findIndex(r=>+r.unix_time>=s.t-15));let e=a;while(e<ts.length-1&&(u[e]??0)<5)e++;return [a,e]});
  tMeta={ts,starts,bands};
- tDefs=[['GPU utilisation','%',u,'--s1',0,0,100],['GPU power per GPU','W',num('gpu_power_total_w',12),'--s2',0],['GPU memory per GPU','GiB',num('gpu_mem_used_mean_mib',1024),'--s3',0,0],['CPU utilisation','%',num('cpu_util_mean_pct'),'--s4',1,0],
+ tDefs=[['GPU utilisation','%',u,'--s1',0,0,100],['GPU power per GPU','W',ts.map(r=>r.gpu_power_total_w===''?null:+r.gpu_power_total_w/(4*(+r.nodes_recording||1))),'--s2',0],['GPU memory per GPU','GiB',num('gpu_mem_used_mean_mib',1024),'--s3',0,0],['CPU utilisation','%',num('cpu_util_mean_pct'),'--s4',1,0],
   ['Host memory','GiB',num('host_mem_used_mean_mib',1024),'--s5',0,0],['RoCE traffic','MiB/s',num('roce_mib_per_s'),'--s1',0,0]];
  $('tread').innerHTML=tDefs.map((d,i)=>`<div class="tile"><div class="k">${d[0]}</div><div class="v" style="font-size:22px" id="tv${i}"></div></div>`).join('');
  $('tanim').innerHTML=tDefs.map((d,i)=>`<div><h3>${d[0]} (${d[1]})</h3><div id="ta${i}"></div></div>`).join('');
@@ -707,7 +784,7 @@ $('tplay').onclick=()=>{if(tTimer)telStop();else telGo()};$('tspeed').onchange=(
 /* ---------- telemetry ---------- */
 function telemetry(){const ts=D.tel_ts,x=ts.map(r=>+r.seconds/60),num=k=>ts.map(r=>r[k]===''?null:+r[k]);
  const starts=D.jobs.filter(j=>j[2]==='start').map(j=>+j[1]),t0=+ts[0].unix_time,bands=starts.map(s=>{const a=ts.findIndex(r=>+r.unix_time>=s-15),u=num('gpu_util_mean_pct');let e=a;while(e<ts.length-1&&(u[e]??0)<5)e++;return [Math.max(0,a),e]});
- const defs=[['GPU utilisation, mean of the 4 active GPUs (%)',num('gpu_util_mean_pct'),'--s1',v=>f(v,0)+'%',0,100],['GPU power, mean per GPU (W)',num('gpu_power_total_w').map(v=>v==null?null:v/12),'--s2',v=>f(v,0)+' W'],
+ const defs=[['GPU utilisation, mean of the 4 active GPUs (%)',num('gpu_util_mean_pct'),'--s1',v=>f(v,0)+'%',0,100],['GPU power, mean per GPU (W)',ts.map(r=>r.gpu_power_total_w===''?null:+r.gpu_power_total_w/(4*(+r.nodes_recording||1))),'--s2',v=>f(v,0)+' W'],
   ['GPU memory used, mean per GPU (GiB)',num('gpu_mem_used_mean_mib').map(v=>v==null?null:v/1024),'--s3',v=>f(v,0)+' GiB',0],['CPU utilisation, all 352 threads (%)',num('cpu_util_mean_pct'),'--s4',v=>f(v,1)+'%',0],
   ['Host memory used (GiB)',num('host_mem_used_mean_mib').map(v=>v==null?null:v/1024),'--s5',v=>f(v,0)+' GiB',0],['RoCE traffic (MiB/s)',num('roce_mib_per_s'),'--s1',v=>f(v,0),0],
   ['NVLink counter rate (MiB/s, units not verified)',num('nvlink_mib_per_s'),'--s2',v=>f(v,0),0],['Ethernet traffic (MiB/s)',num('net_mib_per_s'),'--s3',v=>f(v,2),0]];
@@ -754,7 +831,7 @@ function renderAll(){tiles();cmp();retrain();flow();stack();if(!renderAll.io&&'I
  chK=lineChart($('c_kl'),{x:ST.map(s=>s.step),series:[{n:'KL error',v:ST.map(s=>s['Generation KL Error']??null),c:'var(--s4)'}],min:0,fmt:v=>f(v,4),xname:'Step',xticks:[0,14,29,44,59],label:'Generation KL error per step'});
  converge();arch();phCur=phaseChart();hCur=heat();stepsTable();setStep(cur);
  $('exsel').innerHTML=D.examples.map((e,i)=>`<option value="${i}">${e.qtype}: ${e.qid}</option>`).join('');$('exsel').onchange=showEx;$('replay').onclick=showEx;
- showEx();bench();benchDetail();weights();evalViz();evalDetail();cost();telAnim();telemetry();dataset();insights()}
+ showEx();bench();benchDetail();weights();evalViz();evalDetail();cost();energy();telAnim();telemetry();dataset();insights();conclusion()}
 useRun('r1');renderAll();
 </script>
 </body>

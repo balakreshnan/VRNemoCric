@@ -137,38 +137,43 @@ with open(prefix + ".summary.json", "w", encoding="utf-8") as f:
     json.dump(summary, f, indent=1)
 
 # time series, all nodes together
-buckets = defaultdict(lambda: {"util": [], "power": 0.0, "power_n": 0, "mem": [], "cpu": [], "hmem": [], "nvl": 0.0, "roce": 0.0, "net": 0.0, "n": defaultdict(int)})
+# Totals (GPU power, NVLink, RoCE, Ethernet) are the sum over the nodes that have samples in the bucket of that node's
+# own mean over its samples. Nodes that were not recording in a bucket add nothing, so jobs that ran one after another
+# on different nodes are not multiplied by the number of nodes ever seen.
+RATES = ("power", "nvl", "roce", "net")
+buckets = defaultdict(lambda: {"util": [], "mem": [], "cpu": [], "hmem": [], "n": defaultdict(int), "gpus": 0,
+                               **{k: defaultdict(float) for k in RATES}, "power_n": defaultdict(int)})
 for host, rs in samples.items():
     for r in rs:
         b = buckets[int((r["t"] - t_min) // bucket)]
         b["n"][host] += 1
+        powers = [g["power_w"] for g in r.get("gpu", []) if g["power_w"] is not None]
+        if powers:
+            b["power"][host] += sum(powers); b["power_n"][host] += 1
         for g in r.get("gpu", []):
             if g["util"] is not None:
                 b["util"].append(g["util"])
             if g["mem_used"] is not None:
                 b["mem"].append(g["mem_used"])
-            if g["power_w"] is not None:
-                b["power"] += g["power_w"]; b["power_n"] += 1
         if r.get("cpu") and r["cpu"]["util"] is not None:
             b["cpu"].append(r["cpu"]["util"])
         if r.get("mem"):
             b["hmem"].append(r["mem"]["used"])
-        b["nvl"] += sum((x.get("tx_kib_ps") or 0) + (x.get("rx_kib_ps") or 0) for x in r.get("nvlink", []))
-        b["roce"] += sum((x.get("tx_ps") or 0) + (x.get("rx_ps") or 0) for x in r.get("ib", {}).values())
-        b["net"] += sum((x.get("tx_ps") or 0) + (x.get("rx_ps") or 0) for x in r.get("net", {}).values())
-n_gpus = max((len(r.get("gpu", [])) for rs in samples.values() for r in rs), default=0) * len(samples)
+        b["nvl"][host] += sum((x.get("tx_kib_ps") or 0) + (x.get("rx_kib_ps") or 0) for x in r.get("nvlink", []))
+        b["roce"][host] += sum((x.get("tx_ps") or 0) + (x.get("rx_ps") or 0) for x in r.get("ib", {}).values())
+        b["net"][host] += sum((x.get("tx_ps") or 0) + (x.get("rx_ps") or 0) for x in r.get("net", {}).values())
 with open(prefix + ".timeseries.csv", "w", newline="", encoding="utf-8") as f:
     wr = csv.writer(f)
     wr.writerow(["seconds", "unix_time", "gpu_util_mean_pct", "gpu_power_total_w", "gpu_mem_used_mean_mib", "gpu_mem_used_max_mib",
-                 "cpu_util_mean_pct", "host_mem_used_mean_mib", "nvlink_mib_per_s", "roce_mib_per_s", "net_mib_per_s"])
+                 "cpu_util_mean_pct", "host_mem_used_mean_mib", "nvlink_mib_per_s", "roce_mib_per_s", "net_mib_per_s", "nodes_recording"])
     for k in sorted(buckets):
         b = buckets[k]
-        per_host = max(1, round(sum(b["n"].values()) / max(1, len(b["n"]))))     # samples per host in this bucket
         mean = lambda v: round(sum(v) / len(v), 2) if v else ""  # noqa: E731
+        total = lambda key, cnt: sum(v / cnt[h] for h, v in b[key].items() if cnt[h])  # noqa: E731
         wr.writerow([round(k * bucket), round(t_min + k * bucket), mean(b["util"]),
-                     round(b["power"] / b["power_n"] * n_gpus, 1) if b["power_n"] else "", mean(b["mem"]), max(b["mem"]) if b["mem"] else "",
-                     mean(b["cpu"]), mean(b["hmem"]), round(b["nvl"] / per_host / 1024, 2), round(b["roce"] / per_host / 1048576, 2),
-                     round(b["net"] / per_host / 1048576, 2)])
+                     round(total("power", b["power_n"]), 1) if b["power_n"] else "", mean(b["mem"]), max(b["mem"]) if b["mem"] else "",
+                     mean(b["cpu"]), mean(b["hmem"]), round(total("nvl", b["n"]) / 1024, 2), round(total("roce", b["n"]) / 1048576, 2),
+                     round(total("net", b["n"]) / 1048576, 2), len(b["n"])])
 for label, w in summary["windows"].items():
     t = w["totals"]
     print(f"[{label}] {w['seconds']:.0f} s, {len(w['nodes'])} node(s), {t['gpus']} GPUs: util mean {t['gpu_util_pct'] and t['gpu_util_pct']['mean']}%, "

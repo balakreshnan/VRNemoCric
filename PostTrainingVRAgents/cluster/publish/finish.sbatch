@@ -19,7 +19,7 @@ export RUN EVAL RUN_NAME HF_MODEL_REPO WANDB_PROJECT HF_DATASET_REPO
 echo "[$(date +%T)] job $SLURM_JOB_ID on $(hostname -s): finish $RUN_NAME, steps: $STEPS"
 PY=$VENV_DIR/qwen38-lora/bin/python      # torch, safetensors, huggingface_hub, wandb (venv on top of the PyTorch image)
 incont() { srun --overlap --container-image="$IMAGE_SQSH" --container-mounts="$CONT_MOUNTS" --no-container-remap-root \
-  --container-env=HF_TOKEN,WANDB_API_KEY,WANDB_ENTITY,WANDB_PROJECT,RUN,EVAL,RUN_NAME,HF_MODEL_REPO,HF_DATASET_REPO "$@"; }
+  --container-env=HF_TOKEN,WANDB_API_KEY,WANDB_ENTITY,WANDB_PROJECT,RUN,EVAL,RUN_NAME,HF_MODEL_REPO,HF_DATASET_REPO,ANALYTICS_NAME,ANALYTICS_NOTES "$@"; }
 
 if [[ " $STEPS " == *" export "* ]]; then
   if [[ -n ${CKPT_STEP:-} ]]; then src=$(find "$RUN/checkpoints/step_$CKPT_STEP" -name adapter_model.safetensors | head -1)
